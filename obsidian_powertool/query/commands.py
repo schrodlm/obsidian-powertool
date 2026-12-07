@@ -122,6 +122,7 @@ def _selection(arguments: argparse.Namespace) -> Selection:
         conditions=tuple(Condition.parse(condition) for condition in arguments.where),
         folder=None if arguments.folder is None else vault_path(arguments.folder),
         changed_since=None if arguments.changed is None else changed_since(arguments.changed, datetime.datetime.now()),
+        only_orphans=arguments.orphans,
     )
 
 
@@ -142,6 +143,7 @@ def add_commands(commands: argparse._SubParsersAction):
     selecting.add_argument('--folder', metavar='DIR', help='Only notes in this folder of the vault')
     selecting.add_argument('--changed', metavar='SINCE',
                            help="Only notes changed within a span of time, '24h', '7d' or '2w', or since a day, '2026-12-01'")
+    selecting.add_argument('--orphans', action='store_true', help='Only notes that no other note links to')
 
     def command(name: str, handler, parents: list, description: str, prints_notes: bool) -> argparse.ArgumentParser:
         added = commands.add_parser(name, parents=[everywhere, *parents], help=description, description=description,
