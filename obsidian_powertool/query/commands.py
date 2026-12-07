@@ -1,6 +1,7 @@
 """The queries as commands of the program, and `set`, the one command that changes a note."""
 
 import argparse
+import datetime
 import os
 import sys
 from collections.abc import Mapping
@@ -11,7 +12,7 @@ from obsidian_powertool.fields import parse_assignment, set_field
 from obsidian_powertool.query import rendering
 from obsidian_powertool.query.gathering import gather
 from obsidian_powertool.query.search import search
-from obsidian_powertool.query.selection import Condition, Selection
+from obsidian_powertool.query.selection import Condition, Selection, changed_since, newest_first
 from obsidian_powertool.query.settings import VAULT_VARIABLE, QuerySettings, locate_vault, vault_path
 from obsidian_powertool.query.summary import summarize
 from obsidian_powertool.query.vault import Vault
@@ -23,6 +24,7 @@ examples:
   obsidian-powertool gather leader election --max-words 800
   obsidian-powertool notes --tag embedded --where state=shaky
   obsidian-powertool notes --folder notes --where state=      (notes that do not set the field)
+  obsidian-powertool notes --changed 7d --newest              (what was worked on this week)
   obsidian-powertool show "notes/RAFT.md" --no-text --outline
   obsidian-powertool show "RAFT#Leader election"
   obsidian-powertool set "notes/RAFT.md" state=solid
@@ -33,6 +35,7 @@ every note is printed on one line:
   notes/RAFT.md  [distributed_system]  state=solid  109 words
   its path in the vault, its tags, the fields the vault's settings choose, and its length.
   'placeholder' marks a note with no text yet, 'draft' a note its front matter marks 'draft: true'.
+  With --changed or --newest, 'notes' ends the line with the day the note's file last changed: 'changed 2026-12-01'.
   A field means what the vault's owner means by it; the summary's about note may say.
 """
 
@@ -79,9 +82,11 @@ def _summary(vault: Vault, settings: QuerySettings, arguments: argparse.Namespac
 
 def _notes(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
     notes = _selection(arguments).of(vault)
+    if arguments.newest:
+        notes = newest_first(notes)
     if arguments.json:
         return rendering.as_json([rendering.note_data(note) for note in notes])
-    return rendering.notes_text(notes, settings.fields)
+    return rendering.notes_text(notes, settings.fields, with_changed=arguments.newest or arguments.changed is not None)
 
 
 def _find(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
@@ -116,6 +121,7 @@ def _selection(arguments: argparse.Namespace) -> Selection:
         tags=tuple(arguments.tag),
         conditions=tuple(Condition.parse(condition) for condition in arguments.where),
         folder=None if arguments.folder is None else vault_path(arguments.folder),
+        changed_since=None if arguments.changed is None else changed_since(arguments.changed, datetime.datetime.now()),
     )
 
 
@@ -134,6 +140,8 @@ def add_commands(commands: argparse._SubParsersAction):
                            help="Only notes whose front matter field says VALUE; 'FIELD=' for notes that do not set "
                                 "it, 'FIELD' for notes that set it to anything; repeat to require several")
     selecting.add_argument('--folder', metavar='DIR', help='Only notes in this folder of the vault')
+    selecting.add_argument('--changed', metavar='SINCE',
+                           help="Only notes changed within a span of time, '24h', '7d' or '2w', or since a day, '2026-12-01'")
 
     def command(name: str, handler, parents: list, description: str, prints_notes: bool) -> argparse.ArgumentParser:
         added = commands.add_parser(name, parents=[everywhere, *parents], help=description, description=description,
@@ -143,7 +151,8 @@ def add_commands(commands: argparse._SubParsersAction):
         return added
 
     command('summary', _summary, [], 'What the vault holds: its notes counted by folder and by tag', prints_notes=False)
-    command('notes', _notes, [selecting], 'The notes with a tag, in a folder, or with a field set', prints_notes=True)
+    notes = command('notes', _notes, [selecting], 'The notes of the vault, or those a tag, a folder, a field or a time chooses', prints_notes=True)
+    notes.add_argument('--newest', action='store_true', help='The most recently changed note first')
     find = command('find', _find, [selecting], 'The notes relevant to a topic, best first, and the notes linked with them', prints_notes=True)
     find.add_argument('words', nargs='+', metavar='WORD', help='What the notes should be about')
     find.add_argument('--limit', type=_count, default=_DEFAULT_LIMIT, metavar='N',

@@ -50,15 +50,18 @@ def note_data(note: VaultNote) -> dict:
         'front_matter': note.front_matter,
         'front_matter_error': note.front_matter_error,
         'words': note.word_count,
+        'changed': note.changed.isoformat(timespec='seconds'),
         'placeholder': note.is_placeholder,
         'draft': note.is_draft,
     }
 
 
-def notes_text(notes: list[VaultNote], fields: tuple[str, ...]) -> str:
+def notes_text(notes: list[VaultNote], fields: tuple[str, ...], with_changed: bool) -> str:
     if not notes:
         return _NO_MATCH
-    return '\n'.join(note_line(note, fields) for note in notes)
+    if not with_changed:
+        return '\n'.join(note_line(note, fields) for note in notes)
+    return '\n'.join(f"{note_line(note, fields)}  changed {note.changed.date().isoformat()}" for note in notes)
 
 
 def summary_text(summary: Summary) -> str:
