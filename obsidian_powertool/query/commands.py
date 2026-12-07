@@ -21,7 +21,8 @@ examples:
   obsidian-powertool find leader election --limit 5
   obsidian-powertool notes --tag embedded --where state=shaky
   obsidian-powertool notes --folder notes --where state=      (notes that do not set the field)
-  obsidian-powertool show "notes/RAFT.md" --no-text
+  obsidian-powertool show "notes/RAFT.md" --no-text --outline
+  obsidian-powertool show "RAFT#Leader election"
   obsidian-powertool set "notes/RAFT.md" state=solid
 """
 
@@ -86,7 +87,8 @@ def _find(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) 
 
 
 def _show(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
-    shown = vault.shown(vault.named(arguments.note), with_text=arguments.text)
+    note, part = vault.named_with_part(arguments.note)
+    shown = vault.shown(note, with_text=arguments.text, part=part, with_outline=arguments.outline)
     return rendering.as_json(rendering.shown_note_data(shown)) if arguments.json else rendering.shown_note_text(shown, settings.fields)
 
 
@@ -137,9 +139,13 @@ def add_commands(commands: argparse._SubParsersAction):
     find.add_argument('--limit', type=_count, default=_DEFAULT_LIMIT, metavar='N',
                       help=f'How many notes to show (default: {_DEFAULT_LIMIT})')
     show = command('show', _show, [], 'One note: the notes it links to, the notes that link to it, and its text', prints_notes=True)
-    show.add_argument('note', metavar='NOTE', help="The note's path, name or alias")
+    show.add_argument('note', metavar='NOTE[#PART]',
+                      help="The note's path, name or alias; with '#Heading' only that section of its text, with "
+                           "'#^id' only the block it marks so")
     show.add_argument('--no-text', dest='text', action='store_false',
                       help='Leave the text out, to follow links from note to note cheaply')
+    show.add_argument('--outline', action='store_true',
+                      help="List the note's sections with their lengths, to choose one before reading")
     change = command('set', _set, [], "Change what one front matter field of a note says; nothing else in the note changes", prints_notes=False)
     change.add_argument('note', metavar='NOTE', help="The note's path, name or alias")
     change.add_argument('field', metavar='FIELD=VALUE', help="The field and its new text; 'FIELD=' removes the field")

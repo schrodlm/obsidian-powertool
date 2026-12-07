@@ -234,7 +234,7 @@ class TestNamed:
 class TestShown:
     def test_a_shown_note_carries_its_links_both_ways_and_its_text(self, read_vault):
         vault = read_vault({"a.md": "[[b]] [[gone]]", "b.md": "[[a]]"})
-        shown = vault.shown(vault.named("a"), with_text=True)
+        shown = vault.shown(vault.named("a"), with_text=True, part=None, with_outline=False)
         assert paths(shown.links.notes) == ["b.md"]
         assert shown.links.unwritten == ("gone",)
         assert paths(shown.linked_from) == ["b.md"]
@@ -243,4 +243,4 @@ class TestShown:
     def test_without_its_text_the_note_is_not_read_again(self, read_vault):
         vault = read_vault({"a.md": "x"})
         (vault.root / "a.md").unlink()
-        assert vault.shown(vault.notes[0], with_text=False).text is None
+        assert vault.shown(vault.notes[0], with_text=False, part=None, with_outline=False).text is None
