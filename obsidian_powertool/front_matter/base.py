@@ -6,10 +6,24 @@ from obsidian_powertool import scanning
 
 
 def yaml_fields(fields: dict[str, str]) -> str:
-    """Fields the converter adds, as front matter lines. Each value is written as a double-quoted YAML string and
+    """Fields a run adds, as front matter lines. Each value is written as a double-quoted YAML string and
     escaped, so any text stays valid YAML. Example: {'title': 'Say "hi"'} -> 'title: "Say \\"hi\\""'"""
     # A JSON string is a valid double-quoted YAML string.
     return '\n'.join(f'{key}: {json.dumps(value, ensure_ascii=False)}' for key, value in fields.items())
+
+
+def yaml_text(value: str) -> str:
+    """
+    A text as a YAML value that reads back as that text: as it is when YAML would read it so, otherwise quoted.
+
+    Examples: 'solid' -> 'solid', 'in progress' -> 'in progress', 'a: b' -> '"a: b"', 'true' -> '"true"'
+    """
+    try:
+        reads_back = yaml.safe_load(value) == value and value == value.strip() and '\n' not in value
+    # PyYAML fails in more ways than YAMLError on text that looks like a date, a number or a tag.
+    except Exception:
+        reads_back = False
+    return value if reads_back else json.dumps(value, ensure_ascii=False)
 
 
 class FrontMatter:
