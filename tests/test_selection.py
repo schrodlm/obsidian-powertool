@@ -1,4 +1,4 @@
-"""Choosing notes by tag, by folder, by what a front matter field says, and by when they changed."""
+"""Choosing notes by tag, by folder, by what a front matter field says, by when they changed and by being orphans."""
 
 import datetime
 import os
@@ -82,6 +82,14 @@ class TestSelection:
         vault = Vault.read(root, ())
         assert names(Selection(changed_since=datetime.datetime(2026, 12, 7, 9)), vault) == ["new"]
         assert names(Selection(changed_since=datetime.datetime(2026, 12, 1)), vault) == ["new", "old"]
+
+    def test_orphans_are_the_notes_no_other_note_links_to(self, read_vault):
+        vault = read_vault({"a.md": "[[b]]", "b.md": "[[gone]]", "c.md": "x"})
+        assert names(Selection(only_orphans=True), vault) == ["a", "c"]
+
+    def test_a_note_linking_only_itself_is_an_orphan(self, read_vault):
+        vault = read_vault({"a.md": "[[a]]"})
+        assert names(Selection(only_orphans=True), vault) == ["a"]
 
 
 class TestChangedSince:
