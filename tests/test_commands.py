@@ -448,6 +448,47 @@ class TestAppend:
             ask_sectioned("append", "RAFT#Snapshots", "x")
 
 
+class TestCreate:
+    def test_a_note_is_written_and_the_notes_that_linked_it_already_are_named(self, ask_linked, linked_root):
+        assert ask_linked("create", "notes/Paxos", "Another protocol.", "--tag", "distributed", "--field", "state=new") == (
+            "notes/Paxos.md: created, 2 words; linked from 2 notes: notes/Consensus.md, notes/RAFT.md"
+        )
+        assert (linked_root / "notes" / "Paxos.md").read_text(encoding="utf-8") == (
+            "---\ntags: [distributed]\nstate: new\n---\nAnother protocol.\n"
+        )
+
+    def test_a_note_nothing_linked_is_only_named(self, ask_linked):
+        assert ask_linked("create", "Zab", "A protocol.") == "Zab.md: created, 2 words"
+
+    def test_without_text_the_note_is_a_placeholder(self, ask_linked):
+        assert ask_linked("create", "notes/Zab", "--tag", "distributed") == "notes/Zab.md: created, 0 words"
+        assert ask_linked("notes", "--tag", "distributed") == "notes/Zab.md  [distributed]  placeholder"
+
+    def test_a_dash_takes_the_text_from_the_input(self, ask_linked, linked_root, monkeypatch):
+        monkeypatch.setattr("sys.stdin", io.StringIO("From the input.\n"))
+        ask_linked("create", "Zab", "-")
+        assert (linked_root / "Zab.md").read_text(encoding="utf-8") == "From the input.\n"
+
+    def test_a_note_that_is_written_is_never_replaced(self, ask_linked, linked_root):
+        with pytest.raises(VaultError, match=r"notes/RAFT.md is written already; 'append' adds to it\."):
+            ask_linked("create", "notes/RAFT", "Mine now.")
+        assert (linked_root / "notes" / "RAFT.md").read_text(encoding="utf-8") == LINKED["notes/RAFT.md"]
+
+    def test_a_path_out_of_the_vault_is_refused(self, ask_linked, linked_root):
+        with pytest.raises(VaultError, match="inside the vault and outside its hidden folders"):
+            ask_linked("create", "../Zab", "x")
+        assert not (linked_root.parent / "Zab.md").exists()
+
+    def test_a_field_without_a_value_is_refused(self, ask_linked):
+        with pytest.raises(VaultError, match="Give a new note's field a value, as 'state=new': 'state='"):
+            ask_linked("create", "Zab", "x", "--field", "state=")
+
+    def test_the_created_note_as_json_names_its_path_and_who_linked_it(self, ask_linked):
+        assert json.loads(ask_linked("create", "notes/Paxos", "x", "--json")) == {
+            "path": "notes/Paxos.md", "words": 1, "linked_from": ["notes/Consensus.md", "notes/RAFT.md"],
+        }
+
+
 class TestWhichVault:
     def test_the_vault_the_command_runs_inside_is_asked(self, ask, root):
         assert ask("notes", "--tag", "embedded", working_directory=root / "notes") == (
@@ -478,6 +519,11 @@ class TestRun:
         captured = capsys.readouterr()
         assert captured.out == ""
         assert captured.err == "error: No note is named 'Paxos'.\n"
+
+    def test_a_write_that_is_refused_prints_why_and_exits_with_one(self, root, capsys, monkeypatch):
+        monkeypatch.chdir(root)
+        assert run(program_parser().parse_args(["create", "notes/RAFT", "Mine now."])) == 1
+        assert capsys.readouterr().err == "error: notes/RAFT.md is written already; 'append' adds to it.\n"
 
     def test_a_note_that_cannot_be_read_is_one_line_of_error(self, root, capsys, monkeypatch):
         (root / "notes" / "bad.md").write_bytes(b"\xff\xfe")
