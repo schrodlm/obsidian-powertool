@@ -311,6 +311,29 @@ class TestUnwritten:
         ]
 
 
+class TestTasks:
+    def test_open_tasks_are_listed_with_their_note_line_and_heading(self, ask_linked):
+        assert ask_linked("tasks") == "notes/RAFT.md:4  [ ] Read the paper  (under 'Next')"
+
+    def test_all_asks_for_tasks_of_every_status(self, ask_linked):
+        assert ask_linked("tasks", "--all").splitlines() == [
+            "journal/today.md:1  [/] Review [[RAFT]]",
+            "notes/RAFT.md:4  [ ] Read the paper  (under 'Next')",
+            "notes/RAFT.md:5  [x] Draw the log  (under 'Next')",
+        ]
+
+    def test_a_status_other_than_open_is_left_out_and_said_so(self, ask_linked):
+        assert ask_linked("tasks", "--folder", "journal") == "No open tasks."
+
+    def test_no_task_of_any_status_says_so(self, ask_linked):
+        assert ask_linked("tasks", "--all", "--where", "state=solid") == "No tasks."
+
+    def test_tasks_as_json_say_whether_each_is_open(self, ask_linked):
+        assert json.loads(ask_linked("tasks", "--all", "--folder", "journal", "--json")) == [
+            {"path": "journal/today.md", "line": 1, "status": "/", "open": False, "text": "Review [[RAFT]]", "heading": None},
+        ]
+
+
 class TestNotesChanged:
     def test_changed_narrows_the_notes_to_those_changed_since_a_day(self, ask_linked):
         lines = ask_linked("notes", "--changed", "2026-11-15").splitlines()
