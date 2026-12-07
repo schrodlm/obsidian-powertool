@@ -9,6 +9,9 @@ _FENCE_RE = re.compile(r'^[ \t]*(?P<marks>`{3,}|~{3,})(?P<info>.*)')
 # The languages of a fenced Dataview query.
 _DATAVIEW_LANGUAGES = {'dataview', 'dataviewjs'}
 _HEADING_RE = re.compile(r'^#{1,6}[ \t]+(?P<text>.*?)[ \t]*#*[ \t]*$')
+# A line with its end. Only a line feed ends a line, as in Markdown; `str.splitlines` also splits at a form feed and at
+# the separators Unicode adds.
+_LINE_RE = re.compile(r'[^\n]*\n|[^\n]+')
 # What opens a list item, with the indentation before it: '- ', '* ', '+ ', '1. ' or '1) '.
 LIST_MARKER = r'[ \t]*(?:[-*+]|\d+[.)])[ \t]+'
 # Inline code may wrap lines but, like a paragraph, never crosses a blank line.
@@ -250,7 +253,7 @@ def _scan_lines(body: str, locate: "_Locator") -> tuple[list[CodeRegion], list[H
     fence_marks = ''
     fence_language = ''
     offset = 0
-    for line in body.splitlines(keepends=True):
+    for line in _LINE_RE.findall(body):
         text = line.rstrip('\r\n')
         fence = _FENCE_RE.match(text)
         if fence and fence_start is None:
