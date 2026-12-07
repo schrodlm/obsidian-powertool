@@ -26,3 +26,8 @@ def share(wanted: str, word: str) -> float:
     if len(wanted) >= _SHORTEST_START and word.startswith(wanted):
         return _START_SHARE
     return 0.0
+
+
+def word_count(text: str) -> int:
+    """How long a text is, as a reader counts: the pieces between its spaces."""
+    return len(text.split())
