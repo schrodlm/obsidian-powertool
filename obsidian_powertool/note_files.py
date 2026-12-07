@@ -7,7 +7,6 @@ from pathlib import Path
 
 from obsidian_powertool.errors import VaultError
 
-
 def read(note_file: Path) -> str:
     """
     The note's content with every line end as the file has it.
@@ -24,13 +23,16 @@ def read(note_file: Path) -> str:
         raise VaultError(f"Cannot read {note_file.name}: {error}") from error
 
 
-def replace(note_file: Path, content: str):
+def replace(note_file: Path, was: str, content: str):
     """
-    Write the note beside itself and move it into place.
+    Give the note new content: written beside the note and moved into place, and only while the note still holds
+    `was`, what the new content was made from.
 
     Raises:
-        VaultError: when the note is read-only or cannot be written.
+        VaultError: when the note is read-only, was changed in the meantime, or cannot be written.
     """
+    # A link to a note is followed, so the note is changed and the link stays a link.
+    note_file = note_file.resolve()
     # Moving a new file into place needs no right to write the note itself, so that right is asked for here.
     if not os.access(note_file, os.W_OK):
         raise VaultError(f"Cannot write {note_file.name}: the note is read-only.")
@@ -40,10 +42,12 @@ def replace(note_file: Path, content: str):
             with os.fdopen(handle, 'wb') as file:
                 file.write(content.encode('utf-8'))
             shutil.copymode(note_file, temporary)
+            # Whoever wrote the note since it was read, the owner in Obsidian most likely, would lose that text.
+            if note_file.read_bytes() != was.encode('utf-8'):
+                raise VaultError(f"Cannot write {note_file.name}: the note changed while it was read; nothing was written.")
             os.replace(temporary, note_file)
         except BaseException:
             Path(temporary).unlink(missing_ok=True)
             raise
     except OSError as error:
         raise VaultError(f"Cannot write {note_file.name}: {error}") from error
-
