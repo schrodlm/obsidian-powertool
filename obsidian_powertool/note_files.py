@@ -1,9 +1,16 @@
 """Reading a note's file to change it, and writing it so that a failure halfway leaves the note as it was."""
 
+import contextlib
 import os
 import shutil
 import tempfile
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:
+    # Windows has no such lock; two commands writing one note at the same moment are then not kept apart.
+    fcntl = None
 
 from obsidian_powertool.errors import VaultError
 
@@ -26,7 +33,8 @@ def read(note_file: Path) -> str:
 def replace(note_file: Path, was: str, content: str):
     """
     Give the note new content: written beside the note and moved into place, and only while the note still holds
-    `was`, what the new content was made from.
+    `was`, what the new content was made from. Two commands of this tool cannot both do that to one note; a program
+    that takes no notice of the lock, such as Obsidian, can still save between the last look and the move.
 
     Raises:
         VaultError: when the note is read-only, was changed in the meantime, or cannot be written.
@@ -45,15 +53,30 @@ def replace(note_file: Path, was: str, content: str):
                 file.flush()
                 os.fsync(file.fileno())
             shutil.copymode(note_file, temporary)
-            # Whoever wrote the note since it was read, the owner in Obsidian most likely, would lose that text.
-            if note_file.read_bytes() != was.encode('utf-8'):
-                raise VaultError(f"Cannot write {note_file.name}: the note changed while it was read; nothing was written.")
-            os.replace(temporary, note_file)
+            with _alone_in(note_file.parent):
+                # Whoever wrote the note since it was read, the owner in Obsidian most likely, would lose that text.
+                if note_file.read_bytes() != was.encode('utf-8'):
+                    raise VaultError(f"Cannot write {note_file.name}: the note changed while it was read; nothing was written.")
+                os.replace(temporary, note_file)
         except BaseException:
             Path(temporary).unlink(missing_ok=True)
             raise
     except OSError as error:
         raise VaultError(f"Cannot write {note_file.name}: {error}") from error
+
+
+@contextlib.contextmanager
+def _alone_in(folder: Path):
+    """Keep every other command of this tool from replacing a note of the folder until the block is left."""
+    if fcntl is None:
+        yield
+        return
+    descriptor = os.open(folder, os.O_RDONLY)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(descriptor)
 
 
 def _encoded(note_file: Path, content: str) -> bytes:
