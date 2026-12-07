@@ -3,6 +3,7 @@
 import json
 import math
 
+from obsidian_powertool.query.gathering import Contribution, Gathered
 from obsidian_powertool.query.search import Match, SearchResult
 from obsidian_powertool.query.sections import Section
 from obsidian_powertool.query.summary import UNSET, Group, Summary
@@ -119,6 +120,46 @@ def _where_lines(match: Match) -> list[str]:
         return [] if match.excerpt is None else [f"    {match.excerpt}"]
     under = f"    under '{match.section.heading}' ({_counted(match.section.word_count, 'word')})"
     return [under if match.excerpt is None else f"{under}: {match.excerpt}"]
+
+
+def gathered_text(gathered: Gathered, fields: tuple[str, ...]) -> str:
+    if not gathered.contributions:
+        return _NO_MATCH
+    entries = []
+    for contribution in gathered.contributions:
+        entries.append(f"=== {note_line(contribution.note, fields)}  {_which_text(contribution)}\n\n{contribution.text.strip()}")
+    lines = ['\n\n'.join(entries)]
+    if gathered.left_out:
+        lines += ['', f"=== Not gathered, {_counted(len(gathered.left_out), 'more note')} on the topic:"]
+        lines += [note_line(note, fields) for note in gathered.left_out]
+    return '\n'.join(lines)
+
+
+def _which_text(contribution: Contribution) -> str:
+    """Example: "under 'Leader election', 24 words" """
+    if contribution.section is None:
+        return 'the whole note'
+    words = _counted(contribution.word_count, 'word')
+    if contribution.section.heading is None:
+        return f"above its first heading, {words}"
+    return f"under '{contribution.section.heading}', {words}"
+
+
+def gathered_data(gathered: Gathered) -> dict:
+    return {
+        'words': sum(contribution.word_count for contribution in gathered.contributions),
+        'contributions': [
+            {
+                'path': str(contribution.note.path),
+                'whole_note': contribution.section is None,
+                'heading': None if contribution.section is None else contribution.section.heading,
+                'words': contribution.word_count,
+                'text': contribution.text,
+            }
+            for contribution in gathered.contributions
+        ],
+        'left_out': [note_data(note) for note in gathered.left_out],
+    }
 
 
 def search_data(result: SearchResult) -> dict:
