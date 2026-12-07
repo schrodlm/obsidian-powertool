@@ -3,6 +3,7 @@
 import json
 import math
 
+from obsidian_powertool.query.adding import Added
 from obsidian_powertool.query.gathering import Contribution, Gathered
 from obsidian_powertool.query.search import Match, SearchResult
 from obsidian_powertool.query.sections import Section
@@ -277,6 +278,16 @@ def change_text(note: VaultNote, field: str, before: str | None, after: str | No
 
 def change_data(note: VaultNote, field: str, before: str | None, after: str | None) -> dict:
     return {'path': str(note.path), 'field': field, 'before': before, 'after': after}
+
+
+def added_text(note: VaultNote, added: Added) -> str:
+    """Example: "notes/RAFT.md: added 12 words under 'Log', from line 14" """
+    where = 'at its end' if added.heading is None else f"under '{added.heading}'"
+    return f"{note.path}: added {_counted(word_count(added.text), 'word')} {where}, from line {added.line}"
+
+
+def added_data(note: VaultNote, added: Added) -> dict:
+    return {'path': str(note.path), 'heading': added.heading, 'line': added.line, 'words': word_count(added.text)}
 
 
 def _json_value(value):
