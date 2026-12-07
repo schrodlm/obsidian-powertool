@@ -36,8 +36,6 @@ def set_field(note_file: Path, field: str, value: str | None) -> str | None:
     Raises:
         VaultError: when the note cannot be changed that way, or cannot be written.
     """
-    # A link to a note is followed, so the note is changed and the link stays a link.
-    note_file = note_file.resolve()
     content = note_files.read(note_file)
     try:
         before = FrontMatter(content.removeprefix(_BYTE_ORDER_MARK)).get(field)
@@ -45,7 +43,7 @@ def set_field(note_file: Path, field: str, value: str | None) -> str | None:
     except ValueError as error:
         raise VaultError(f"Cannot change {note_file.name}: {error}.") from error
     if changed != content:
-        note_files.replace(note_file, changed)
+        note_files.replace(note_file, content, changed)
     return None if before is None else str(before)
 
 
