@@ -72,10 +72,12 @@ long note the agent can read those 64 words and leave the other thousand.
 |---|---|---|
 | `summary` | the vault's notes counted by folder and by tag, below a note about you | learn who it is working with and what the vault covers, once per session |
 | `find WORD...` | the notes about a topic, best first, then notes linked with them | see what you already wrote before it explains or builds on a topic |
-| `notes` | the notes with a tag, in a folder, or with a field set | list an area, or every note in some state |
+| `notes` | the notes with a tag, in a folder, with a field set, or changed lately | list an area, every note in some state, or what you worked on this week |
 | `gather WORD...` | the text of the best notes and sections on a topic, up to a number of words | get what you wrote about a topic in one call, at a cost it chooses |
 | `show NOTE` | one note: what it links to, what links to it, and its text | read a note, or with `--no-text` follow links from note to note |
 | `show NOTE#Heading` | one section of a note, or with `#^id` one block | read the part that matters; `--outline` lists the sections first |
+| `unwritten` | the notes that are linked but not written yet, the most linked first | tell you what your notes point at and never explain |
+| `tasks` | the open tasks, `- [ ] text`, with their note, line and heading | see what you still mean to do |
 | `set NOTE FIELD=VALUE` | the change it made | record something about a note, such as how well you recalled it |
 
 Only `set` writes. It changes one line of one note's front matter, or gives a
@@ -105,13 +107,16 @@ lists the notes and the section of each that says most, and
 
 ### Choosing notes
 
-`notes`, `find` and `gather` take the same options, and a note must pass all of them:
+`notes`, `find`, `gather`, `unwritten` and `tasks` take the same options, and
+a note must pass all of them:
 
 ```sh
 obsidian-powertool notes --tag embedded          # the tag, or one nested below it
 obsidian-powertool notes --where state=shaky     # a front matter field says so
 obsidian-powertool notes --where state=          # the field is not set
 obsidian-powertool notes --where state           # the field is set to anything
+obsidian-powertool notes --changed 7d            # changed in the last week; also 24h, 2w, 2026-12-01
+obsidian-powertool notes --orphans               # no other note links to it
 obsidian-powertool find raft --folder notes --tag distributed_system
 ```
 
@@ -119,6 +124,26 @@ Tags come from the front matter and from `#tags` in the text. A field is any
 key of your front matter. The tool doesn't know what `state` means; it
 compares what the note says, and your about note can tell the agent what you
 mean by it.
+
+### What is recent, unwritten and open
+
+```sh
+obsidian-powertool notes --changed 7d --newest   # what you worked on this week, newest first
+obsidian-powertool unwritten --tag distributed   # what those notes link to and nobody wrote
+obsidian-powertool tasks --folder projects       # what is still open there
+```
+
+An agent that starts a session with the first line knows what you are in the
+middle of; with `--changed` or `--newest` each line ends with the day the
+note changed. The second lists the unwritten notes: every `[[link]]` to a
+note that does not exist, with the notes that link it. Its options choose
+the notes whose links are read, and a link to another kind of file, such as
+a PDF, is not counted. `tasks` prints open tasks, also those inside quotes
+and callouts; `--all` adds the done ones and those with a status of your
+own, such as `- [/]`.
+
+The moment a note changed is its file's modification time, so a vault
+freshly cloned from Git says every note changed at the moment of the clone.
 
 ### Finding
 
@@ -423,14 +448,18 @@ Both exit with `1` when there is an error, so scripts and CI notice.
 
 ```
 obsidian-powertool summary
-obsidian-powertool notes [--tag TAG]... [--where FIELD[=VALUE]]... [--folder DIR]
-obsidian-powertool find WORD... [--limit N] [--tag TAG]... [--where FIELD[=VALUE]]... [--folder DIR]
-obsidian-powertool gather WORD... [--max-words N] [--tag TAG]... [--where FIELD[=VALUE]]... [--folder DIR]
+obsidian-powertool notes [--newest] [SELECTION]
+obsidian-powertool unwritten [SELECTION]
+obsidian-powertool tasks [--all] [SELECTION]
+obsidian-powertool find WORD... [--limit N] [SELECTION]
+obsidian-powertool gather WORD... [--max-words N] [SELECTION]
 obsidian-powertool show NOTE[#HEADING|#^BLOCK] [--no-text] [--outline]
 obsidian-powertool set NOTE FIELD=VALUE
 ```
 
-Each of these also takes `--vault DIR` and `--json`.
+`SELECTION` is any of `--tag TAG`, `--where FIELD[=VALUE]`, `--folder DIR`,
+`--changed SINCE` and `--orphans`. Each command also takes `--vault DIR` and
+`--json`.
 
 | Option | Does |
 |---|---|
@@ -439,6 +468,10 @@ Each of these also takes `--vault DIR` and `--json`.
 | `--tag TAG` | only notes with the tag or one nested below it; repeat to require several |
 | `--where FIELD=VALUE` | only notes whose field says so; `FIELD=` for unset, `FIELD` for set to anything |
 | `--folder DIR` | only notes in this folder of the vault |
+| `--changed SINCE` | only notes changed within `24h`, `7d` or `2w`, or since a day such as `2026-12-01` |
+| `--orphans` | only notes that no other note links to |
+| `--newest` | `notes` puts the most recently changed note first |
+| `--all` | `tasks` also prints tasks that are not open |
 | `--limit N` | how many notes `find` shows; 10 without it |
 | `--max-words N` | how many words of text `gather` prints; 1500 without it |
 | `--no-text` | `show` leaves the note's text out |

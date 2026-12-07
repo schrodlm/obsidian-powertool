@@ -169,6 +169,20 @@ words. Each note in it gives one **contribution**: the whole note, or what
 one of its sections says itself.
 _Avoid_: context, digest, bundle
 
+**Orphan**:
+A note that no other note links to.
+_Avoid_: unlinked note, isolated note
+
+**Changed**:
+When a note's file was last written, as the file system says.
+_Avoid_: modified, updated, edited
+
+**Task**:
+A list item of a note that starts with a pair of brackets, `- [ ] text`. It
+is open while the brackets hold a space; any other character is a status,
+`x` for done.
+_Avoid_: todo, checkbox, action item
+
 **Summary**:
 A query's count of the whole vault: its notes by folder, by tag and by what
 chosen fields say.
