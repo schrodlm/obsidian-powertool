@@ -74,3 +74,55 @@ class TestReplace:
         with pytest.raises(VaultError, match="Cannot write CAN.md: the text given is not valid Unicode."):
             note_files.replace(note, "Text ž\r\n", "bad \udcff")
         assert note.read_bytes() == "Text ž\r\n".encode("utf-8")
+
+
+class TestCreate:
+    def test_the_note_is_written_with_the_folders_above_it(self, tmp_path):
+        note_files.create(tmp_path / "notes" / "new" / "Paxos.md", "A protocol ž.\n")
+        assert (tmp_path / "notes" / "new" / "Paxos.md").read_bytes() == "A protocol ž.\n".encode("utf-8")
+
+    def test_a_file_that_is_there_is_never_written_over(self, note):
+        with pytest.raises(VaultError, match="Cannot create CAN.md: a note is there already."):
+            note_files.create(note, "Yours.")
+        assert note.read_bytes() == "Text ž\r\n".encode("utf-8")
+
+    def test_a_link_that_leads_nowhere_is_not_written_through(self, tmp_path):
+        os.symlink(tmp_path / "elsewhere.md", tmp_path / "Paxos.md")
+        with pytest.raises(VaultError, match="Cannot create Paxos.md: a note is there already."):
+            note_files.create(tmp_path / "Paxos.md", "x")
+        assert not (tmp_path / "elsewhere.md").exists()
+
+    def test_a_folder_that_cannot_be_made_is_named_as_the_reason(self, note):
+        with pytest.raises(VaultError, match="Cannot create the folder of Paxos.md: "):
+            note_files.create(note / "Paxos.md", "x")
+
+    def test_a_note_that_cannot_be_written_whole_is_not_left_behind_nor_are_its_new_folders(self, tmp_path, monkeypatch):
+        class FullDisk:
+            def __init__(self, path, mode):
+                self.file = open(path, mode)
+
+            def __enter__(self):
+                return self
+
+            def write(self, data):
+                self.file.write(data[:3])
+
+            def __exit__(self, *error):
+                self.file.close()
+                raise OSError("disk full")
+
+        monkeypatch.setattr(note_files, "open", FullDisk, raising=False)
+        (tmp_path / "notes").mkdir()
+        with pytest.raises(VaultError, match="Cannot write Paxos.md: disk full"):
+            note_files.create(tmp_path / "notes" / "new" / "deep" / "Paxos.md", "A protocol.")
+        assert [path.name for path in tmp_path.rglob("*")] == ["notes"]
+
+    def test_a_name_too_long_to_store_leaves_no_new_folder(self, tmp_path):
+        with pytest.raises(VaultError, match="Cannot create "):
+            note_files.create(tmp_path / "new" / ("x" * 300 + ".md"), "x")
+        assert list(tmp_path.iterdir()) == []
+
+    def test_text_that_utf8_cannot_write_leaves_no_note(self, tmp_path):
+        with pytest.raises(VaultError, match="Cannot write Paxos.md: the text given is not valid Unicode."):
+            note_files.create(tmp_path / "Paxos.md", "bad \udcff")
+        assert list(tmp_path.iterdir()) == []
