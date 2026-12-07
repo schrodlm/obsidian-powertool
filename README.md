@@ -55,8 +55,8 @@ answer instead, on lines it can act on:
 $ obsidian-powertool find leader election --limit 2
 notes/Leader election.md  [distributed_system]  state=shaky  152 words  found in: name, text
     A process that notices the coordinator is silent sends ELECTION to every process with a higher id.
-notes/RAFT.md  [distributed_system]  state=solid  109 words  found in: text
-    1. Leader election uses random timeouts.
+notes/RAFT.md  [distributed_system]  state=solid  1090 words  found in: heading, text
+    under 'Leader election' (64 words): A follower that hears no heartbeat becomes a candidate.
 ... and 19 more; raise --limit to see them.
 
 Linked with these:
@@ -65,13 +65,17 @@ notes/Consensus.md  [distributed_system]  799 words  linked with: Leader electio
 
 Every line names one note: its path, its tags, the front matter fields you
 chose to show, and its length, so the agent knows what reading it will cost.
+Under a match stands the section that says most about the topic, so of a
+long note the agent can read those 64 words and leave the other thousand.
 
 | Command | Prints | An agent uses it to |
 |---|---|---|
 | `summary` | the vault's notes counted by folder and by tag, below a note about you | learn who it is working with and what the vault covers, once per session |
 | `find WORD...` | the notes about a topic, best first, then notes linked with them | see what you already wrote before it explains or builds on a topic |
 | `notes` | the notes with a tag, in a folder, or with a field set | list an area, or every note in some state |
+| `gather WORD...` | the text of the best notes and sections on a topic, up to a number of words | get what you wrote about a topic in one call, at a cost it chooses |
 | `show NOTE` | one note: what it links to, what links to it, and its text | read a note, or with `--no-text` follow links from note to note |
+| `show NOTE#Heading` | one section of a note, or with `#^id` one block | read the part that matters; `--outline` lists the sections first |
 | `set NOTE FIELD=VALUE` | the change it made | record something about a note, such as how well you recalled it |
 
 Only `set` writes. It changes one line of one note's front matter, or gives a
@@ -92,14 +96,16 @@ instructions is enough, for example in a `CLAUDE.md`:
 
 ```markdown
 My notes are an Obsidian vault, and it is the record of what I know. Before
-you explain a topic to me or build on one, run `obsidian-powertool find
-<topic>` and read the notes that matter with `obsidian-powertool show`.
+you explain a topic to me or build on one, run `obsidian-powertool gather
+<topic>` to read what I wrote about it. `obsidian-powertool find <topic>`
+lists the notes and the section of each that says most, and
+`obsidian-powertool show "<note>#<heading>"` prints one section.
 `obsidian-powertool summary` says who I am and what the vault covers.
 ```
 
 ### Choosing notes
 
-`notes` and `find` take the same options, and a note must pass all of them:
+`notes`, `find` and `gather` take the same options, and a note must pass all of them:
 
 ```sh
 obsidian-powertool notes --tag embedded          # the tag, or one nested below it
@@ -122,6 +128,41 @@ letters or more also matches the start of a longer one: `problem` finds
 `ABA problém`, and `replic` finds `replication`. A note that holds only some
 of the words keeps that share of its score. Below the matches come the notes
 linked with most of them, which are often the ones a topic rests on.
+
+A word that few notes hold counts for more than one that most of them hold,
+so an agent can ask the way it thinks: in `how does the watchdog reset the
+chip`, the words `watchdog`, `reset` and `chip` decide. The usual English
+words of a question (`what`, `how`, `do`, `about`, `notes`...) are not
+searched, unless the topic is nothing else, and a typed plural also finds
+its singular.
+
+The search compares words, not meanings. A note written in Czech is not
+found by an English word it does not hold; give such a note an alias in the
+other language, or let the agent search in the note's language.
+
+### Reading less
+
+A long note rarely matters whole. These read only the part that does:
+
+```sh
+obsidian-powertool show RAFT --no-text --outline    # its sections and how long each is
+obsidian-powertool show "RAFT#Leader election"      # one section, with the deeper sections inside it
+obsidian-powertool show "RAFT#^votes"               # one block, marked ^votes in the note
+obsidian-powertool gather leader election --max-words 800
+```
+
+`show` takes a heading in any case, or only its start when no other heading
+of the note starts that way. Sections that share the heading are printed one
+after the other.
+
+`gather` is the search and the reading in one call. It takes the best
+matches in order: a short note whole, a long one as what its best section
+says itself, without the deeper sections, and a long note named for the
+topic whole when it fits. It prints up to the number of words you give, 1500
+without `--max-words`: a match too long for what is left is skipped and
+listed below as not gathered, and shorter ones after it are still taken. The
+best match is printed even when it alone is longer. Notes that hold only the
+common words of the topic are left out.
 
 Links are resolved the way Obsidian resolves them, across the whole vault: a
 note in the linking note's folder first, then a path from the vault's root,
@@ -384,7 +425,8 @@ Both exit with `1` when there is an error, so scripts and CI notice.
 obsidian-powertool summary
 obsidian-powertool notes [--tag TAG]... [--where FIELD[=VALUE]]... [--folder DIR]
 obsidian-powertool find WORD... [--limit N] [--tag TAG]... [--where FIELD[=VALUE]]... [--folder DIR]
-obsidian-powertool show NOTE [--no-text]
+obsidian-powertool gather WORD... [--max-words N] [--tag TAG]... [--where FIELD[=VALUE]]... [--folder DIR]
+obsidian-powertool show NOTE[#HEADING|#^BLOCK] [--no-text] [--outline]
 obsidian-powertool set NOTE FIELD=VALUE
 ```
 
@@ -398,7 +440,9 @@ Each of these also takes `--vault DIR` and `--json`.
 | `--where FIELD=VALUE` | only notes whose field says so; `FIELD=` for unset, `FIELD` for set to anything |
 | `--folder DIR` | only notes in this folder of the vault |
 | `--limit N` | how many notes `find` shows; 10 without it |
+| `--max-words N` | how many words of text `gather` prints; 1500 without it |
 | `--no-text` | `show` leaves the note's text out |
+| `--outline` | `show` lists the note's sections and how long each is |
 
 `NOTE` is a note's path, name or alias. When several notes share the name,
 give the path. `set NOTE FIELD=` removes the field. A field whose value spans

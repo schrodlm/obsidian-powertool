@@ -143,6 +143,32 @@ A word a note files itself under, given in its front matter or as `#tag` in
 its text. A nested tag, `#area/topic`, is also filed under `area`.
 _Avoid_: label, category
 
+**Topic**:
+The words a search or a gathering is about, as typed. The words of a question
+around them, such as "what do I know about", are not part of it.
+_Avoid_: query (a query is the whole question), keywords, search term
+
+**Section**:
+A heading of a note with everything below it, up to the next heading of its
+level or above. The text above a note's first heading is a section without a
+heading.
+_Avoid_: chapter, chunk
+
+**Block**:
+A paragraph or list item a note marks with `^id`, so a link can name it.
+_Avoid_: paragraph, anchor
+
+**Part**:
+What follows the `#` when a note is named: its sections with that heading,
+or one block.
+_Avoid_: fragment, anchor
+
+**Gathering**:
+The text of the best matches for a topic, put together up to a number of
+words. Each note in it gives one **contribution**: the whole note, or what
+one of its sections says itself.
+_Avoid_: context, digest, bundle
+
 **Summary**:
 A query's count of the whole vault: its notes by folder, by tag and by what
 chosen fields say.

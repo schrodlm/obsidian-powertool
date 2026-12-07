@@ -1,6 +1,6 @@
 # 5. A query reads the whole vault and knows no site
 
-Status: accepted (2026-12-07)
+Status: accepted (2026-12-07), amended the same day with how words are weighed
 
 ## Context
 
@@ -52,6 +52,15 @@ settings; a query filters and counts by it like by any other.
 
 Finding notes for a topic compares words: those of the note's name, aliases,
 tags, headings and text, without case or accents, weighted in that order.
+A word few notes hold weighs more than one most of them hold, by the square
+of the logarithm that search engines use for this, so that a question typed
+whole is decided by its telling words. Rarity cannot recognise the words of
+an English question in a vault written in another language, where they are
+rare too, so a short fixed list of them is left out of every topic. I
+measured this on my own vault, a few hundred notes in two languages, with 50
+topics typed as an agent types them: the expected note came first for 38 of
+them instead of 23. The vault is private, so the repository cannot repeat
+the measurement.
 
 ## Consequences
 
