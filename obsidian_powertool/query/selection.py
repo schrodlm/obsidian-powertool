@@ -1,4 +1,4 @@
-"""Choosing notes: by tag, by folder, by what a front matter field says, and by when they changed."""
+"""Choosing notes: by tag, by folder, by what a front matter field says, by when they changed, and by being orphans."""
 
 import datetime
 import re
@@ -79,13 +79,14 @@ def newest_first(notes: list[VaultNote]) -> list[VaultNote]:
 @dataclass(frozen=True)
 class Selection:
     """
-    The notes a query is about: those in a folder that carry every tag, meet every condition and changed no earlier
-    than a moment.
+    The notes a query is about: those in a folder that carry every tag, meet every condition, changed no earlier
+    than a moment, and, when only orphans are asked for, that no other note links to.
     """
     tags: tuple[str, ...] = ()
     conditions: tuple[Condition, ...] = ()
     folder: PurePosixPath | None = None
     changed_since: datetime.datetime | None = None
+    only_orphans: bool = False
 
     def of(self, vault: Vault) -> list[VaultNote]:
         """
@@ -97,12 +98,13 @@ class Selection:
         """
         if self.folder is not None and not vault.has_folder(self.folder):
             raise VaultError(f"The vault has no notes in a folder '{self.folder}'.")
-        return [note for note in vault.notes if self._holds(note)]
+        return [note for note in vault.notes if self._holds(note, vault)]
 
-    def _holds(self, note: VaultNote) -> bool:
+    def _holds(self, note: VaultNote, vault: Vault) -> bool:
         return (
             (self.folder is None or note.path.is_relative_to(self.folder))
             and all(note.has_tag(tag) for tag in self.tags)
             and all(condition.holds(note) for condition in self.conditions)
             and (self.changed_since is None or note.changed >= self.changed_since)
+            and (not self.only_orphans or not vault.linking_to(note))
         )
