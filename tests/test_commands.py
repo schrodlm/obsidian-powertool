@@ -237,6 +237,32 @@ class TestParts:
         assert shown["sections"][1] == {"heading": "Leader election", "level": 2, "words": 12}
         assert shown["sections"][0] == {"heading": None, "level": 0, "words": 2}
 
+class TestGather:
+    def test_the_text_of_the_best_notes_is_printed_under_a_line_naming_each(self, ask_sectioned):
+        assert ask_sectioned("gather", "consensus") == "\n".join([
+            "=== notes/Consensus.md  8 words  the whole note",
+            "",
+            "Raft and its leader election are one answer.",
+        ])
+
+    def test_notes_that_did_not_fit_are_listed_below(self, ask_sectioned):
+        lines = ask_sectioned("gather", "leader election", "--max-words", "10").splitlines()
+        assert lines[0] == "=== notes/RAFT.md  [distributed]  18 words  the whole note"
+        assert lines[-3:] == ["", "=== Not gathered, 1 more note on the topic:", "notes/Consensus.md  8 words"]
+
+    def test_no_match_says_so(self, ask_sectioned):
+        assert ask_sectioned("gather", "paxos") == "No notes match."
+
+    def test_contributions_as_json_carry_their_text_and_the_words_in_all(self, ask_sectioned):
+        gathered = json.loads(ask_sectioned("gather", "consensus", "--json"))
+        assert gathered["words"] == 8
+        assert gathered["contributions"] == [{
+            "path": "notes/Consensus.md", "whole_note": True, "heading": None, "words": 8,
+            "text": "Raft and its leader election are one answer.\n",
+        }]
+        assert gathered["left_out"] == []
+
+
 class TestSet:
     def test_a_field_is_changed_in_the_note_and_the_change_is_printed(self, ask, root):
         assert ask("set", "raft", "state=shaky") == "notes/RAFT.md: state: solid -> shaky"
