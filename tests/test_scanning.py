@@ -58,6 +58,11 @@ class TestCode:
         note = scan("```\n[[Inside]]\n`````\n[[After]]\n")
         assert [link.note for link in note.links] == ["After"]
 
+    def test_only_a_line_feed_ends_a_line(self):
+        note = scan("```\ncode\u2028```\n[[Inside]]\n```\n# After\x0c# same line\n")
+        assert note.links == []
+        assert [(heading.text, heading.span.line) for heading in note.headings] == [("After\x0c# same line", 5)]
+
     def test_indented_lines_are_not_code(self):
         note = scan("1. Step\n    2. [[splay|splayujeme]] the node\n")
         assert [link.note for link in note.links] == ["splay"]
