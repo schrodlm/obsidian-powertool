@@ -137,6 +137,32 @@ class TestTags:
         assert not note.has_tag("topic")
 
 
+class TestUnwritten:
+    def test_notes_linked_and_not_written_come_most_linked_first_with_who_links_them(self, read_vault):
+        vault = read_vault({"a.md": "[[Zab]] [[FLP]] [[a]]", "b.md": "[[Paxos]]", "c.md": "[[paxos]]"})
+        unwritten = vault.unwritten(vault.notes)
+        assert [(note.name, paths(note.linked_from)) for note in unwritten] == [
+            ("Paxos", ["b.md", "c.md"]), ("FLP", ["a.md"]), ("Zab", ["a.md"]),
+        ]
+
+    def test_links_with_a_folder_or_the_extension_mean_the_same_unwritten_note(self, read_vault):
+        vault = read_vault({"a.md": "[[Paxos]] [[paxos.md]] [[n/Paxos]]", "b.md": "[[n/paxos]]"})
+        assert [(note.name, paths(note.linked_from)) for note in vault.unwritten(vault.notes)] == [("Paxos", ["a.md", "b.md"])]
+
+    def test_a_link_to_a_file_that_is_no_note_is_not_unwritten(self, read_vault):
+        vault = read_vault({"a.md": "[[sheet.xlsx]] [[gone.pdf]]", "sheet.xlsx": ""})
+        assert vault.unwritten(vault.notes) == []
+
+    def test_only_the_links_of_the_notes_given_count(self, read_vault):
+        vault = read_vault({"notes/a.md": "[[Paxos]]", "logs/b.md": "[[Paxos]] [[Zab]]"})
+        chosen = [note for note in vault.notes if note.path.parts[0] == "notes"]
+        assert [(note.name, paths(note.linked_from)) for note in vault.unwritten(chosen)] == [("Paxos", ["notes/a.md"])]
+
+    def test_a_vault_whose_links_all_lead_somewhere_has_none(self, read_vault):
+        vault = read_vault({"a.md": "[[b]]", "b.md": "x"})
+        assert vault.unwritten(vault.notes) == []
+
+
 class TestLinks:
     def test_a_link_leads_to_the_note_it_names_in_any_case(self, read_vault):
         vault = read_vault({"notes/a.md": "See [[raft]] and [[RAFT|the paper]].", "notes/RAFT.md": "R"})
