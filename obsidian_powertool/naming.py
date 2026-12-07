@@ -5,8 +5,8 @@ from pathlib import Path
 
 from anyascii import anyascii
 
-from obsidian_md_converter.errors import ConversionError
-from obsidian_md_converter.paths import ObsidianPath
+from obsidian_powertool.errors import ConversionError
+from obsidian_powertool.paths import ObsidianPath
 
 
 def slugify_text(text: str) -> str:

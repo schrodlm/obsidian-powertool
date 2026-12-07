@@ -5,10 +5,10 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from obsidian_md_converter.paths import ObsidianPath
+from obsidian_powertool.paths import ObsidianPath
 
 if TYPE_CHECKING:
-    from obsidian_md_converter.checks import Check
+    from obsidian_powertool.checks import Check
 
 
 class Severity(Enum):

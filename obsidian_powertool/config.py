@@ -1,10 +1,10 @@
 from pathlib import Path
 import yaml
 
-from obsidian_md_converter.paths import ObsidianPath, OutputPath
-from obsidian_md_converter.errors import ConfigError
-from obsidian_md_converter.utils import nested_get
-from obsidian_md_converter.mapping import Mapping
+from obsidian_powertool.paths import ObsidianPath, OutputPath
+from obsidian_powertool.errors import ConfigError
+from obsidian_powertool.utils import nested_get
+from obsidian_powertool.mapping import Mapping
 
 # Default config location (next to the package)
 DEFAULT_CONFIG_PATH = Path(__file__).parent.parent.resolve() / "config.yaml"

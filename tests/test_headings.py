@@ -1,5 +1,5 @@
-from obsidian_md_converter.headings import HeadingAnchors, strip_heading
-from obsidian_md_converter.processors import JekyllProcessor
+from obsidian_powertool.headings import HeadingAnchors, strip_heading
+from obsidian_powertool.processors import JekyllProcessor
 
 JEKYLL_IDS = JekyllProcessor().anchor_ids
 

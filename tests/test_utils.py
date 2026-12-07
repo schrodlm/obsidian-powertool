@@ -1,4 +1,4 @@
-from obsidian_md_converter.naming import slugify_text
+from obsidian_powertool.naming import slugify_text
 
 
 class TestSlugifyText:

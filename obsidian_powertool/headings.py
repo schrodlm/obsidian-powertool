@@ -1,7 +1,7 @@
 import re
 from collections.abc import Callable
 
-from obsidian_md_converter import scanning
+from obsidian_powertool import scanning
 
 _EXPLICIT_ID_RE = re.compile(r'[ \t]*\{#(?P<id>[^}\s]+)\}$')
 

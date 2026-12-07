@@ -1,8 +1,8 @@
 import yaml
 
-from obsidian_md_converter.front_matter import FrontMatter
-from obsidian_md_converter.front_matter.base import yaml_fields
-from obsidian_md_converter.processors import JekyllProcessor
+from obsidian_powertool.front_matter import FrontMatter
+from obsidian_powertool.front_matter.base import yaml_fields
+from obsidian_powertool.processors import JekyllProcessor
 
 
 class TestYamlParsing:

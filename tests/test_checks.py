@@ -4,20 +4,20 @@ from pathlib import Path
 
 import pytest
 
-from obsidian_md_converter.checks import (
+from obsidian_powertool.checks import (
     Clash, InvalidFrontMatter, MissingFolder, MissingHeading, MissingImage, MissingOutputFolder, TabsInFrontMatter,
     UnnamablePage, UnreadableNote, UnusableName, fix, validate,
 )
-from obsidian_md_converter.processors import JekyllProcessor
-from obsidian_md_converter.headings import HeadingAnchors
-from obsidian_md_converter.index import (
+from obsidian_powertool.processors import JekyllProcessor
+from obsidian_powertool.headings import HeadingAnchors
+from obsidian_powertool.index import (
     ImageReference, IndexedFrontMatter, IndexedNote, MappingFolders, NoteIndex, Page, read_front_matter,
 )
-from obsidian_md_converter.mapping import Mapping
-from obsidian_md_converter.naming import slugify_text
-from obsidian_md_converter.paths import ObsidianPath, OutputPath
-from obsidian_md_converter.problems import Problem, Severity
-from obsidian_md_converter.scanning import scan_body
+from obsidian_powertool.mapping import Mapping
+from obsidian_powertool.naming import slugify_text
+from obsidian_powertool.paths import ObsidianPath, OutputPath
+from obsidian_powertool.problems import Problem, Severity
+from obsidian_powertool.scanning import scan_body
 
 VAULT = Path("/vault")
 SITE = Path("/site")

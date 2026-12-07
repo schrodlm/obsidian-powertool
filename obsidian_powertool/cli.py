@@ -4,10 +4,10 @@ import argparse
 import sys
 from pathlib import Path
 
-from obsidian_md_converter.config import Config
-from obsidian_md_converter.pipeline import run
-from obsidian_md_converter.problems import Problem
-from obsidian_md_converter.utils import enforce_dir
+from obsidian_powertool.config import Config
+from obsidian_powertool.pipeline import run
+from obsidian_powertool.problems import Problem
+from obsidian_powertool.utils import enforce_dir
 
 
 def main():

@@ -2,15 +2,15 @@
 
 from pathlib import Path
 
-from obsidian_md_converter.checks import checks_for, fix, validate
-from obsidian_md_converter.config import Config
-from obsidian_md_converter.index import IndexedNote, NoteIndex, build_index, read_front_matter
-from obsidian_md_converter.links import NoteLinks
-from obsidian_md_converter.mapping import Mapping
-from obsidian_md_converter.problems import Problem
-from obsidian_md_converter.processors import Processor, processor_for
-from obsidian_md_converter.references import rewrite_references
-from obsidian_md_converter.staging import Staging
+from obsidian_powertool.checks import checks_for, fix, validate
+from obsidian_powertool.config import Config
+from obsidian_powertool.index import IndexedNote, NoteIndex, build_index, read_front_matter
+from obsidian_powertool.links import NoteLinks
+from obsidian_powertool.mapping import Mapping
+from obsidian_powertool.problems import Problem
+from obsidian_powertool.processors import Processor, processor_for
+from obsidian_powertool.references import rewrite_references
+from obsidian_powertool.staging import Staging
 
 
 def run(config: Config) -> tuple[list[Problem], int]:

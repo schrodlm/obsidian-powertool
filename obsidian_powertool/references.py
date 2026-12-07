@@ -3,12 +3,12 @@ each Obsidian comment and Dataview query is removed, and each highlight written 
 
 from pathlib import Path
 
-from obsidian_md_converter.images import rewrite_embed, rewrite_markdown_image
-from obsidian_md_converter.links import NoteLinks, rewrite_wikilink
-from obsidian_md_converter.paths import ObsidianPath, OutputPath
-from obsidian_md_converter.processors.base import Processor
-from obsidian_md_converter import scanning
-from obsidian_md_converter.scanning import Comment, DataviewBlock, Embed, HighlightMark, WikiLink
+from obsidian_powertool.images import rewrite_embed, rewrite_markdown_image
+from obsidian_powertool.links import NoteLinks, rewrite_wikilink
+from obsidian_powertool.paths import ObsidianPath, OutputPath
+from obsidian_powertool.processors.base import Processor
+from obsidian_powertool import scanning
+from obsidian_powertool.scanning import Comment, DataviewBlock, Embed, HighlightMark, WikiLink
 
 
 def rewrite_references(filepath: Path, src_dir: ObsidianPath, dest_dir: OutputPath, copy_dir: Path, links: NoteLinks,

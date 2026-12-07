@@ -1,9 +1,9 @@
 import pytest
 from pathlib import Path
 
-from obsidian_md_converter.mapping import Mapping, most_specific_folder
-from obsidian_md_converter.paths import ObsidianPath, OutputPath
-from obsidian_md_converter.errors import ConfigError
+from obsidian_powertool.mapping import Mapping, most_specific_folder
+from obsidian_powertool.paths import ObsidianPath, OutputPath
+from obsidian_powertool.errors import ConfigError
 
 
 @pytest.fixture(autouse=True)

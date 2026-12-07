@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from obsidian_md_converter.processors.anchors import gfm_anchor_ids
-from obsidian_md_converter.processors.base import LinkTarget, PageImage, PageLink, Processor
+from obsidian_powertool.processors.anchors import gfm_anchor_ids
+from obsidian_powertool.processors.base import LinkTarget, PageImage, PageLink, Processor
 
 
 class MarkdownProcessor(Processor):

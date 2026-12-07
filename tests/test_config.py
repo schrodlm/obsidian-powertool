@@ -3,8 +3,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from obsidian_md_converter.config import Config, DEFAULT_CONFIG_PATH
-from obsidian_md_converter.errors import ConfigError
+from obsidian_powertool.config import Config, DEFAULT_CONFIG_PATH
+from obsidian_powertool.errors import ConfigError
 
 
 @pytest.fixture
@@ -77,7 +77,7 @@ class TestConfigLoading:
         """When no config_path is given, falls back to DEFAULT_CONFIG_PATH."""
         obsidian, output = tmp_dirs
         monkeypatch.setattr(
-            "obsidian_md_converter.config.DEFAULT_CONFIG_PATH",
+            "obsidian_powertool.config.DEFAULT_CONFIG_PATH",
             minimal_yaml,
         )
         config = Config()
@@ -174,7 +174,7 @@ class TestCLIOverrides:
 
         # Ensure default config doesn't exist
         monkeypatch.setattr(
-            "obsidian_md_converter.config.DEFAULT_CONFIG_PATH",
+            "obsidian_powertool.config.DEFAULT_CONFIG_PATH",
             tmp_path / "nonexistent.yaml",
         )
 

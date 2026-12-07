@@ -4,10 +4,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from obsidian_md_converter.errors import ConfigError
-from obsidian_md_converter.front_matter import FrontMatter
-from obsidian_md_converter.processors import JekyllProcessor, MarkdownProcessor, processor_for
-from obsidian_md_converter.processors.base import LinkTarget, PageImage, PageLink
+from obsidian_powertool.errors import ConfigError
+from obsidian_powertool.front_matter import FrontMatter
+from obsidian_powertool.processors import JekyllProcessor, MarkdownProcessor, processor_for
+from obsidian_powertool.processors.base import LinkTarget, PageImage, PageLink
 
 
 class TestJekyllPostSlug:
