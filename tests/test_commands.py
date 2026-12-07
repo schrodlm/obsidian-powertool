@@ -1,0 +1,234 @@
+"""What each query prints, as lines and as JSON, and what the one writing command changes."""
+
+import json
+
+import pytest
+
+from obsidian_powertool.cli import program_parser
+from obsidian_powertool.errors import ConfigError, VaultError
+from obsidian_powertool.query.commands import answer, run
+
+NOTES = {
+    ".obsidian/app.json": "{}",
+    ".obsidian-powertool.yaml": "query:\n  about: About me\n  fields: [state]\n  exclude: [templates]\n",
+    "About me.md": "I write firmware. `state` is how well I recall a note.\n",
+    "notes/RAFT.md": "---\ntags: [distributed]\nstate: solid\n---\nRaft elects a leader. See [[Consensus]] and [[FLP]].\n",
+    "notes/Consensus.md": "---\ntags: [distributed]\n---\nAgreeing on one value.\n",
+    "notes/CAN.md": "---\ntags: [embedded]\nstate: shaky\ndraft: true\n---\nA bus.\n",
+    "notes/empty.md": "",
+    "templates/note.md": "---\ntags: [{{tag}}\n---\n",
+}
+
+
+@pytest.fixture
+def root(write_vault):
+    return write_vault(NOTES)
+
+
+@pytest.fixture
+def ask(root):
+    """Return a function that runs one command line against the vault holding NOTES and returns what it prints."""
+
+    def ask(*command: str, working_directory=root) -> str:
+        return answer(program_parser().parse_args(list(command)), {}, working_directory)
+
+    return ask
+
+
+class TestSummary:
+    def test_the_summary_counts_the_vault_and_opens_with_the_about_note(self, ask, root):
+        assert ask("summary") == "\n".join([
+            f"Vault vault at {root}: 5 notes (1 placeholder, 1 draft)",
+            "state: shaky 1, solid 1, (unset) 3",
+            "",
+            "About, from About me.md:",
+            "I write firmware. `state` is how well I recall a note.",
+            "",
+            "Folders",
+            "  notes   4  state: shaky 1, solid 1, (unset) 2",
+            "  (root)  1",
+            "",
+            "Tags",
+            "  (no tag)     2",
+            "  distributed  2  state: solid 1, (unset) 1",
+            "  embedded     1  state: shaky 1",
+        ])
+
+    def test_the_summary_as_json_holds_the_same_counts(self, ask, root):
+        summary = json.loads(ask("summary", "--json"))
+        assert summary["notes"] == 5
+        assert summary["root"] == str(root)
+        assert summary["fields"] == {"state": {"shaky": 1, "solid": 1, "(unset)": 3}}
+        assert summary["about"] == {"path": "About me.md", "text": "I write firmware. `state` is how well I recall a note."}
+        assert summary["tags"][1] == {"name": "distributed", "notes": 2, "fields": {"state": {"solid": 1, "(unset)": 1}}}
+
+    def test_notes_with_unreadable_front_matter_are_listed(self, ask, root):
+        (root / "notes" / "broken.md").write_text("---\ntags: [a\n---\nText", encoding="utf-8")
+        assert ask("summary").endswith(
+            "Front matter that is not valid YAML, so its fields and tags are not read:\n  notes/broken.md"
+        )
+
+
+class TestNotes:
+    def test_each_note_is_one_line_with_its_tags_chosen_fields_and_length(self, ask):
+        assert ask("notes").splitlines() == [
+            "About me.md  11 words",
+            "notes/CAN.md  [embedded]  state=shaky  2 words  draft",
+            "notes/Consensus.md  [distributed]  4 words",
+            "notes/empty.md  placeholder",
+            "notes/RAFT.md  [distributed]  state=solid  8 words",
+        ]
+
+    def test_the_selection_options_narrow_the_list(self, ask):
+        assert ask("notes", "--tag", "distributed", "--where", "state=").splitlines() == [
+            "notes/Consensus.md  [distributed]  4 words",
+        ]
+        assert ask("notes", "--folder", "notes/", "--where", "state").splitlines() == [
+            "notes/CAN.md  [embedded]  state=shaky  2 words  draft",
+            "notes/RAFT.md  [distributed]  state=solid  8 words",
+        ]
+
+    def test_no_match_says_so(self, ask):
+        assert ask("notes", "--tag", "nothing") == "No notes match."
+
+    def test_notes_as_json_carry_their_whole_front_matter(self, ask):
+        notes = json.loads(ask("notes", "--tag", "embedded", "--json"))
+        assert notes == [{
+            "path": "notes/CAN.md", "name": "CAN", "tags": ["embedded"], "aliases": [],
+            "front_matter": {"tags": ["embedded"], "state": "shaky", "draft": True}, "front_matter_error": None,
+            "words": 2, "placeholder": False, "draft": True,
+        }]
+
+    def test_front_matter_json_cannot_hold_is_still_printed(self, ask, root):
+        (root / "notes" / "odd.md").write_text("---\ndate: 2024-12-20\n2024-01-01: x\nn: .nan\n---\nText", encoding="utf-8")
+        odd = json.loads(ask("notes", "--where", "date", "--json"))
+        assert odd[0]["front_matter"] == {"date": "2024-12-20", "2024-01-01": "x", "n": "nan"}
+
+
+class TestFind:
+    def test_matches_say_where_the_words_were_found_and_show_a_line(self, ask):
+        assert ask("find", "raft", "leader").splitlines() == [
+            "notes/RAFT.md  [distributed]  state=solid  8 words  found in: name, text",
+            "    Raft elects a leader. See [[Consensus]] and [[FLP]].",
+            "",
+            "Linked with these:",
+            "notes/Consensus.md  [distributed]  4 words  linked with: RAFT",
+        ]
+
+    def test_a_cut_list_says_how_many_more_there_are(self, ask):
+        lines = ask("find", "distributed", "--limit", "1").splitlines()
+        assert "... and 1 more; raise --limit to see them." in lines
+
+    def test_no_match_says_so(self, ask):
+        assert ask("find", "paxos") == "No notes match."
+
+    def test_a_search_as_json_lists_the_matches_and_the_linked_notes(self, ask):
+        result = json.loads(ask("find", "raft", "--json"))
+        assert result["total"] == 1
+        assert result["matches"][0]["path"] == "notes/RAFT.md"
+        assert result["matches"][0]["found"] == ["raft"]
+        assert result["matches"][0]["found_in"] == ["name", "text"]
+        assert result["matches"][0]["excerpt"] == "Raft elects a leader. See [[Consensus]] and [[FLP]]."
+        assert [(note["path"], note["linked_with"]) for note in result["linked"]] == [("notes/Consensus.md", ["notes/RAFT.md"])]
+
+    def test_a_limit_below_one_is_refused(self, ask, capsys):
+        with pytest.raises(SystemExit):
+            ask("find", "raft", "--limit", "0")
+        assert "must be at least 1" in capsys.readouterr().err
+
+
+class TestShow:
+    def test_a_note_is_shown_with_its_links_both_ways_and_its_text(self, ask):
+        assert ask("show", "consensus") == "\n".join([
+            "notes/Consensus.md  [distributed]  4 words",
+            "Linked from: notes/RAFT.md",
+            "",
+            "---\ntags: [distributed]\n---\nAgreeing on one value.\n",
+        ])
+
+    def test_links_to_notes_not_written_yet_are_named(self, ask):
+        assert ask("show", "notes/RAFT.md", "--no-text").splitlines() == [
+            "notes/RAFT.md  [distributed]  state=solid  8 words",
+            "Links to: notes/Consensus.md",
+            "Links to notes not written yet: FLP",
+        ]
+
+    def test_a_shown_note_as_json_carries_its_links_and_text(self, ask):
+        shown = json.loads(ask("show", "RAFT", "--json"))
+        assert shown["links_to"] == ["notes/Consensus.md"]
+        assert shown["unwritten"] == ["FLP"]
+        assert shown["linked_from"] == []
+        assert shown["text"].endswith("See [[Consensus]] and [[FLP]].\n")
+
+    def test_without_the_text_the_json_has_no_text(self, ask):
+        assert "text" not in json.loads(ask("show", "RAFT", "--json", "--no-text"))
+
+    def test_a_note_the_vault_does_not_have_is_refused(self, ask):
+        with pytest.raises(VaultError, match="No note is named 'Paxos'"):
+            ask("show", "Paxos")
+
+
+class TestSet:
+    def test_a_field_is_changed_in_the_note_and_the_change_is_printed(self, ask, root):
+        assert ask("set", "raft", "state=shaky") == "notes/RAFT.md: state: solid -> shaky"
+        assert (root / "notes" / "RAFT.md").read_text(encoding="utf-8") == (
+            "---\ntags: [distributed]\nstate: shaky\n---\nRaft elects a leader. See [[Consensus]] and [[FLP]].\n"
+        )
+
+    def test_a_field_is_added_and_removed(self, ask, root):
+        assert ask("set", "consensus", "state = in progress") == "notes/Consensus.md: state: (unset) -> in progress"
+        assert ask("set", "consensus", "state=") == "notes/Consensus.md: state: in progress -> (unset)"
+        assert (root / "notes" / "Consensus.md").read_text(encoding="utf-8") == NOTES["notes/Consensus.md"]
+
+    def test_the_change_as_json_names_the_note_and_both_values(self, ask):
+        assert json.loads(ask("set", "raft", "state=shaky", "--json")) == {
+            "path": "notes/RAFT.md", "field": "state", "before": "solid", "after": "shaky",
+        }
+
+    def test_a_note_that_cannot_be_changed_is_refused_by_its_path(self, ask):
+        with pytest.raises(VaultError, match=r"Cannot change empty.md: 'a: b' cannot be written as a field's name"):
+            ask("set", "empty", "a: b=x")
+
+    def test_a_field_without_a_value_sign_is_refused(self, ask):
+        with pytest.raises(VaultError, match="Give the field and its value as 'state=solid'"):
+            ask("set", "raft", "state")
+
+
+class TestWhichVault:
+    def test_the_vault_the_command_runs_inside_is_asked(self, ask, root):
+        assert ask("notes", "--tag", "embedded", working_directory=root / "notes") == (
+            "notes/CAN.md  [embedded]  state=shaky  2 words  draft"
+        )
+
+    def test_a_named_vault_is_asked_from_anywhere(self, ask, root, tmp_path):
+        assert ask("notes", "--tag", "embedded", "--vault", str(root), working_directory=tmp_path).startswith("notes/CAN.md")
+
+    def test_excluded_folders_are_not_asked(self, ask):
+        assert "templates" not in ask("notes")
+
+    def test_settings_that_are_not_valid_are_refused(self, ask, root):
+        (root / ".obsidian-powertool.yaml").write_text("query:\n  feilds: [state]\n", encoding="utf-8")
+        with pytest.raises(ConfigError, match="Unknown setting"):
+            ask("notes")
+
+
+class TestRun:
+    def test_an_answer_is_printed_and_the_exit_code_is_zero(self, root, capsys, monkeypatch):
+        monkeypatch.chdir(root)
+        assert run(program_parser().parse_args(["notes", "--tag", "embedded"])) == 0
+        assert capsys.readouterr().out == "notes/CAN.md  [embedded]  state=shaky  2 words  draft\n"
+
+    def test_a_query_that_cannot_be_answered_prints_why_and_exits_with_one(self, root, capsys, monkeypatch):
+        monkeypatch.chdir(root)
+        assert run(program_parser().parse_args(["show", "Paxos"])) == 1
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert captured.err == "error: No note is named 'Paxos'.\n"
+
+    def test_a_note_that_cannot_be_read_is_one_line_of_error(self, root, capsys, monkeypatch):
+        (root / "notes" / "bad.md").write_bytes(b"\xff\xfe")
+        monkeypatch.chdir(root)
+        assert run(program_parser().parse_args(["show", "bad"])) == 1
+        error = capsys.readouterr().err
+        assert error.startswith("error: The note notes/bad.md cannot be read: ")
+        assert error.count("\n") == 1

@@ -44,7 +44,7 @@ class TestPageOutput:
 
 
 class TestValidation:
-    """Every check runs before anything is written: an error leaves the site as it was, and --validate reports what a publish would."""
+    """Every check runs before anything is written: an error leaves the site as it was, and a check reports what a publish would."""
 
     BROKEN = {"notes/Broken.md": "---\ntags:\n      - a\n  - b\n---\nBody\n"}
 
