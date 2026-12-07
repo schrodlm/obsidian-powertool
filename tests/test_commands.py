@@ -137,6 +137,37 @@ class TestFind:
         assert "must be at least 1" in capsys.readouterr().err
 
 
+SECTIONED = {
+    ".obsidian/app.json": "{}",
+    "notes/RAFT.md": (
+        "---\ntags: [distributed]\n---\nA protocol.\n\n## Leader election\nRandom timeouts decide. ^timeouts\n\n"
+        "### Votes\nOne per term.\n\n## Log\nAppend only.\n"
+    ),
+    "notes/Consensus.md": "Raft and its leader election are one answer.\n",
+}
+
+
+@pytest.fixture
+def ask_sectioned(write_vault):
+    """Return a function that runs one command line against a vault whose RAFT note has sections."""
+    root = write_vault(SECTIONED)
+
+    def ask(*command: str) -> str:
+        return answer(program_parser().parse_args(list(command)), {}, root)
+
+    return ask
+
+
+class TestFindSection:
+    def test_a_match_names_its_best_section_and_how_long_it_is(self, ask_sectioned):
+        assert ask_sectioned("find", "election", "--limit", "1").splitlines()[:2] == [
+            "notes/RAFT.md  [distributed]  18 words  found in: heading, text",
+            "    under 'Leader election' (12 words)",
+        ]
+        match = json.loads(ask_sectioned("find", "election", "--limit", "1", "--json"))["matches"][0]
+        assert match["section"] == {"heading": "Leader election", "level": 2, "words": 12}
+
+
 class TestShow:
     def test_a_note_is_shown_with_its_links_both_ways_and_its_text(self, ask):
         assert ask("show", "consensus") == "\n".join([

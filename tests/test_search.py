@@ -52,9 +52,59 @@ class TestSearch:
         vault = read_vault({"a.md": "---\nlanguage: czech\n---\nBody"})
         assert find(vault, "czech").matches == []
 
-    def test_the_excerpt_is_the_first_line_of_the_text_holding_a_word(self, read_vault):
-        vault = read_vault({"a.md": "---\ntags: [x]\n---\nIntro.\n\n  Raft   elects a leader.\nRaft again.\n"})
+    def test_a_word_few_notes_hold_decides_before_a_word_many_hold(self, read_vault):
+        common = {f"n{number}.md": "protocol protocol protocol" for number in range(6)}
+        vault = read_vault({**common, "rare.md": "It mentions a watchdog."})
+        assert names(find(vault, "protocol watchdog"))[0] == "rare"
+
+    def test_one_telling_word_outweighs_several_common_ones(self, read_vault):
+        common = {f"n{number}.md": "reset chip timer" for number in range(8)}
+        vault = read_vault({**common, "filler one.md": "nothing", "filler two.md": "nothing", "rare.md": "A watchdog."})
+        assert names(find(vault, "reset chip timer watchdog"))[0] == "rare"
+
+    def test_the_words_of_a_question_are_not_searched(self, read_vault):
+        vault = read_vault({"what do I know.md": "about what I know", "hashing.md": "x"})
+        result = find(vault, "What do I know about hashing?")
+        assert names(result) == ["hashing"]
+        assert result.matches[0].found == ("hashing",)
+
+    def test_a_note_whose_whole_name_is_among_the_searched_words_is_named_for_the_topic(self, read_vault):
+        vault = read_vault({"raft.md": "x", "raft log.md": "x", "raft elections in practice.md": "x"})
+        named = {match.note.name: match.named_for_topic for match in find(vault, "raft log compaction").matches}
+        assert named == {"raft": True, "raft log": True, "raft elections in practice": False}
+        assert names(find(vault, "raft log compaction"))[0] == "raft log"
+
+    def test_a_match_says_how_much_of_the_topic_it_holds(self, read_vault):
+        vault = read_vault({"a.md": "raft and elections", "b.md": "elections", "c.md": "elections", "d.md": "elections"})
+        shares = {match.note.name: match.share_of_topic for match in find(vault, "raft elections").matches}
+        assert shares["a"] == 1.0
+        assert 0 < shares["b"] < 0.5
+
+    def test_the_section_that_says_most_about_the_topic_is_named(self, read_vault):
+        vault = read_vault({"a.md": "Intro about raft.\n\n## Elections\nRaft raft raft.\n\n### Votes\nOne per term.\n\n## Log\nx\n"})
+        match = find(vault, "raft").matches[0]
+        assert match.section.heading == "Elections"
+        assert match.section.word_count == 10
+
+    def test_only_the_shown_matches_know_their_section(self, read_vault):
+        vault = read_vault({"a.md": "## Raft\nraft raft", "b.md": "## Raft\nraft"})
+        result = find(vault, "raft", limit=1)
+        assert result.total == 2 and len(result.matches) == 1
+        assert result.matches[0].section.heading == "Raft"
+
+    def test_the_excerpt_is_the_first_line_of_that_section_holding_a_word_below_its_heading(self, read_vault):
+        vault = read_vault({"a.md": "---\ntags: [x]\n---\n## Raft\nIntro.\n\n  Raft   elects a leader.\nRaft again.\n"})
         assert find(vault, "raft").matches[0].excerpt == "Raft elects a leader."
+
+    def test_a_match_above_the_first_heading_has_a_section_without_a_heading_and_its_line_as_excerpt(self, read_vault):
+        match = find(read_vault({"a.md": "About raft.\n\n## Other\nx"}), "raft").matches[0]
+        assert match.section.heading is None
+        assert match.excerpt == "About raft."
+
+    def test_a_section_found_by_its_heading_alone_has_no_excerpt(self, read_vault):
+        match = find(read_vault({"a.md": "## Raft\nA protocol.\n"}), "raft").matches[0]
+        assert match.section.heading == "Raft"
+        assert match.excerpt is None
 
     def test_a_long_excerpt_is_cut(self, read_vault):
         vault = read_vault({"a.md": "raft " + "word " * 80})
@@ -62,8 +112,9 @@ class TestSearch:
         assert len(excerpt) == 160
         assert excerpt.endswith("...")
 
-    def test_a_note_found_by_its_name_alone_has_no_excerpt(self, read_vault):
-        assert find(read_vault({"raft.md": "A protocol."}), "raft").matches[0].excerpt is None
+    def test_a_note_found_by_its_name_alone_has_no_section(self, read_vault):
+        match = find(read_vault({"raft.md": "A protocol."}), "raft").matches[0]
+        assert match.section is None and match.excerpt is None
 
     def test_the_limit_cuts_the_list_and_the_total_still_counts_every_match(self, read_vault):
         vault = read_vault({f"n{number}.md": "raft" for number in range(5)})
