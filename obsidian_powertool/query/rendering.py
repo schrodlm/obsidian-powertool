@@ -5,6 +5,7 @@ import math
 
 from obsidian_powertool.query.adding import Added
 from obsidian_powertool.query.gathering import Contribution, Gathered
+from obsidian_powertool.query.new_notes import Created
 from obsidian_powertool.query.search import Match, SearchResult
 from obsidian_powertool.query.sections import Section
 from obsidian_powertool.query.summary import UNSET, Group, Summary
@@ -288,6 +289,22 @@ def added_text(note: VaultNote, added: Added) -> str:
 
 def added_data(note: VaultNote, added: Added) -> dict:
     return {'path': str(note.path), 'heading': added.heading, 'line': added.line, 'words': word_count(added.text)}
+
+
+def created_text(created: Created) -> str:
+    """Example: 'notes/Paxos.md: created, 120 words; linked from 2 notes: notes/Consensus.md, notes/RAFT.md'"""
+    said = [f"{created.note.path}: created, {_counted(created.note.word_count, 'word')}"]
+    if created.linked_from:
+        said.append(f"linked from {_counted(len(created.linked_from), 'note')}: {_paths(created.linked_from)}")
+    return '; '.join(said)
+
+
+def created_data(created: Created) -> dict:
+    return {
+        'path': str(created.note.path),
+        'words': created.note.word_count,
+        'linked_from': [str(source.path) for source in created.linked_from],
+    }
 
 
 def _json_value(value):
