@@ -244,3 +244,48 @@ class TestShown:
         vault = read_vault({"a.md": "x"})
         (vault.root / "a.md").unlink()
         assert vault.shown(vault.notes[0], with_text=False, part=None, with_outline=False).text is None
+
+    def test_a_part_narrows_the_text_and_is_named_as_the_note_writes_it(self, read_vault):
+        vault = read_vault({"a.md": "Lead.\n\n## Leader election\nTimeouts.\n\n## Log\nEntries.\n"})
+        shown = vault.shown(vault.named("a"), with_text=True, part="leader", with_outline=False)
+        assert (shown.part, shown.text) == ("Leader election", "## Leader election\nTimeouts.\n\n")
+
+    def test_a_part_the_note_lacks_is_refused_with_or_without_the_text(self, read_vault):
+        vault = read_vault({"a.md": "## Log\nEntries.\n"})
+        for with_text in (True, False):
+            with pytest.raises(VaultError, match=r"a.md has no part 'Votes'. 'show --outline' lists its headings\."):
+                vault.shown(vault.named("a"), with_text=with_text, part="Votes", with_outline=False)
+
+    def test_the_outline_lists_every_section_of_the_note_even_beside_a_part(self, read_vault):
+        vault = read_vault({"a.md": "Lead.\n\n## Log\nEntries.\n"})
+        shown = vault.shown(vault.named("a"), with_text=False, part="Log", with_outline=True)
+        assert [section.heading for section in shown.outline] == [None, "Log"]
+
+
+class TestNamedWithPart:
+    def test_what_follows_the_hash_names_the_part(self, read_vault):
+        vault = read_vault({"RAFT.md": "x"})
+        note, part = vault.named_with_part("RAFT#Leader election")
+        assert (note.name, part) == ("RAFT", "Leader election")
+
+    def test_a_hash_in_the_name_of_a_note_stays_in_the_name(self, read_vault):
+        vault = read_vault({"C# basics.md": "x"})
+        note, part = vault.named_with_part("C# basics")
+        assert (note.name, part) == ("C# basics", None)
+
+    def test_a_part_follows_the_last_hash_of_such_a_name(self, read_vault):
+        vault = read_vault({"C# basics.md": "x"})
+        note, part = vault.named_with_part("C# basics#Types")
+        assert (note.name, part) == ("C# basics", "Types")
+
+    def test_a_path_of_headings_stays_whole_as_the_part(self, read_vault):
+        vault = read_vault({"RAFT.md": "x"})
+        assert vault.named_with_part("RAFT#Leader election#Votes")[1] == "Leader election#Votes"
+
+    def test_nothing_after_the_hash_names_no_part(self, read_vault):
+        vault = read_vault({"RAFT.md": "x"})
+        assert vault.named_with_part("RAFT#")[1] is None
+
+    def test_a_note_the_vault_lacks_is_refused_by_its_name_without_the_part(self, read_vault):
+        with pytest.raises(VaultError, match=r"^No note is named 'Paxos'\.$"):
+            read_vault({"RAFT.md": "x"}).named_with_part("Paxos#Phases")

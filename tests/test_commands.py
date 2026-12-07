@@ -199,6 +199,44 @@ class TestShow:
             ask("show", "Paxos")
 
 
+class TestParts:
+    def test_an_outline_lists_the_sections_with_their_lengths(self, ask_sectioned):
+        assert ask_sectioned("show", "RAFT", "--no-text", "--outline").splitlines() == [
+            "notes/RAFT.md  [distributed]  18 words",
+            "Sections:",
+            "  (above the first heading)  2 words",
+            "    ## Leader election  12 words",
+            "      ### Votes  5 words",
+            "    ## Log  4 words",
+        ]
+
+    def test_a_heading_after_the_notes_name_shows_that_section_only(self, ask_sectioned):
+        assert ask_sectioned("show", "RAFT#leader election") == "\n".join([
+            "notes/RAFT.md  [distributed]  18 words",
+            "",
+            "Leader election, 12 words:",
+            "",
+            "## Leader election\nRandom timeouts decide. ^timeouts\n\n### Votes\nOne per term.\n\n",
+        ])
+
+    def test_a_block_id_after_the_notes_name_shows_that_block_only(self, ask_sectioned):
+        assert ask_sectioned("show", "RAFT#^timeouts").endswith("^timeouts, 3 words:\n\nRandom timeouts decide.")
+
+    def test_a_part_the_note_lacks_is_refused(self, ask_sectioned):
+        with pytest.raises(VaultError, match=r"notes/RAFT.md has no part 'Snapshots'. 'show --outline' lists its headings\."):
+            ask_sectioned("show", "RAFT#Snapshots")
+
+    def test_a_block_the_note_does_not_mark_is_refused_even_without_the_text(self, ask_sectioned):
+        with pytest.raises(VaultError, match=r"notes/RAFT.md has no part '\^gone'"):
+            ask_sectioned("show", "RAFT#^gone", "--no-text")
+
+    def test_the_json_names_the_part_and_lists_the_sections(self, ask_sectioned):
+        shown = json.loads(ask_sectioned("show", "RAFT#Log", "--outline", "--json"))
+        assert shown["part"] == "Log"
+        assert shown["text"] == "## Log\nAppend only.\n"
+        assert shown["sections"][1] == {"heading": "Leader election", "level": 2, "words": 12}
+        assert shown["sections"][0] == {"heading": None, "level": 0, "words": 2}
+
 class TestSet:
     def test_a_field_is_changed_in_the_note_and_the_change_is_printed(self, ask, root):
         assert ask("set", "raft", "state=shaky") == "notes/RAFT.md: state: solid -> shaky"
