@@ -1,19 +1,26 @@
 """Finding the notes relevant to a topic: by its words in a note's name, tags, headings and text."""
 
+import dataclasses
+import math
+from collections import Counter
 from dataclasses import dataclass
 
+from obsidian_powertool.query.sections import Section, sections_of
 from obsidian_powertool.query.vault import Vault, VaultNote
-from obsidian_powertool.query.words import share, words_of
+from obsidian_powertool.query.words import share, topic_words, words_of
 
 # What one searched word is worth where it is found: a note named for a topic says more than one that mentions it.
-_NAME_WORTH = 12
-_TAG_WORTH = 6
-_HEADING_WORTH = 5
+_PLACE_WORTH = {'name': 12, 'alias': 12, 'tag': 6, 'heading': 5}
 _TEXT_WORTH = 1
 # Beyond this many mentions a note says nothing more about being relevant.
 _TEXT_MENTIONS_COUNTED = 4
-# The whole name being the whole search is worth more than its words being found apart.
+# A note whose whole name lies within the topic is about it, which is worth more than its words being found apart.
 _WHOLE_NAME_WORTH = 15
+# How rare a word is among the notes is the logarithm search engines use for it, with their smoothing of one half.
+# Its square is what the word weighs: with the plain logarithm the several common words of a question typed whole
+# still outweigh its one telling word.
+_RARITY_SMOOTHING = 0.5
+_RARITY_POWER = 2
 _LONGEST_EXCERPT = 160
 # How many notes linked with the shown matches are listed below them.
 _NEIGHBOUR_LIMIT = 5
@@ -26,10 +33,17 @@ class Match:
     score: float
     # The searched words found anywhere in the note.
     found: tuple[str, ...]
+    # How much of the topic those words are, from 0 to 1, a rare word being more of it than a common one.
+    share_of_topic: float
     # Where they were found, in the order a reader should trust them: 'name', 'alias', 'tag', 'heading', 'text'.
     found_in: tuple[str, ...]
-    # The first line of the note's text that holds a searched word, or None when only its name or tags do.
-    excerpt: str | None
+    # Whether every word of the note's name is among the searched words: the note is about the topic as a whole.
+    named_for_topic: bool
+    # The section whose own text says most about the searched words; None when only the note's name or tags hold
+    # them. Its heading is None for text above the first heading. Known only for the matches a search shows.
+    section: Section | None = None
+    # The first line of that section, below its heading, that holds a searched word.
+    excerpt: str | None = None
 
 
 @dataclass(frozen=True)
@@ -53,64 +67,135 @@ def search(vault: Vault, notes: list[VaultNote], topic: str, limit: int) -> Sear
     which may lie anywhere in the vault.
 
     A word counts for more in a note's name than in its tags, there for more than in a heading, and least in the
-    text; a note holding only some of the words keeps that share of its score. Each note's text is read from disk
-    once and kept no longer than it takes to score it.
+    text. A word few of the notes hold counts for more than one most of them hold, so in 'reset by the watchdog' the
+    last word decides; a note holding only some of the words keeps the share of its score those words carry.
     """
-    wanted = tuple(dict.fromkeys(words_of(topic)))
-    matches = []
-    for note in notes:
-        match = _match(note, wanted, vault.body(note))
-        if match is not None:
-            matches.append(match)
+    read = [_NoteWords.of(note, vault.body(note)) for note in notes]
+    searched = _searched_words(topic_words(topic), read)
+    matches = [match for match in (_match(words, searched) for words in read) if match is not None]
     # The sort keeps notes with the same score in the vault's order.
     matches.sort(key=lambda match: -match.score)
-    shown = matches[:limit]
+    shown = [_with_section(match, vault.body(match.note), searched) for match in matches[:limit]]
     return SearchResult(shown, len(matches), _neighbours(vault, shown))
 
 
-def _match(note: VaultNote, wanted: tuple[str, ...], body: str) -> Match | None:
-    places = {
-        'name': (words_of(note.name), _NAME_WORTH),
-        'alias': ([word for alias in note.aliases for word in words_of(alias)], _NAME_WORTH),
-        'tag': ([word for tag in note.tags for word in words_of(tag)], _TAG_WORTH),
-        'heading': ([word for heading in note.headings for word in words_of(heading)], _HEADING_WORTH),
-    }
-    text_words = words_of(body)
+@dataclass(frozen=True)
+class _NoteWords:
+    """How often each word stands in each place of one note, counted once for the whole search."""
+    note: VaultNote
+    name: Counter
+    alias: Counter
+    tag: Counter
+    heading: Counter
+    text: Counter
 
+    @classmethod
+    def of(cls, note: VaultNote, body: str) -> "_NoteWords":
+        return cls(
+            note=note,
+            name=Counter(words_of(note.name)),
+            alias=Counter(word for alias in note.aliases for word in words_of(alias)),
+            tag=Counter(word for tag in note.tags for word in words_of(tag)),
+            heading=Counter(word for heading in note.headings for word in words_of(heading)),
+            text=Counter(words_of(body)),
+        )
+
+    @property
+    def places(self) -> tuple[Counter, ...]:
+        return (self.name, self.alias, self.tag, self.heading, self.text)
+
+
+@dataclass(frozen=True)
+class _SearchedWord:
+    """One word of the topic, compared once with every word the searched notes hold."""
+    word: str
+    # How much the word tells notes apart: a word in one note of a hundred weighs many times what a word in every
+    # other note does.
+    weight: float
+    # The words of the notes that match it, each with how much of a match it is.
+    shares: dict[str, float]
+
+    def best_share(self, words: Counter) -> float:
+        """The best match any of the words is."""
+        return max((self.shares[word] for word in self.shares.keys() & words.keys()), default=0.0)
+
+    def mentions(self, words: Counter) -> float:
+        """How often the word is mentioned, a word that only starts with it counting for less than one mention."""
+        mentions = sum(self.shares[word] * words[word] for word in self.shares.keys() & words.keys())
+        return min(mentions, _TEXT_MENTIONS_COUNTED)
+
+
+def _searched_words(wanted: tuple[str, ...], read: list[_NoteWords]) -> list[_SearchedWord]:
+    vocabulary = set()
+    for words in read:
+        for place in words.places:
+            vocabulary.update(place)
+    searched = []
+    for word in wanted:
+        shares = {}
+        for candidate in vocabulary:
+            candidate_share = share(word, candidate)
+            if candidate_share:
+                shares[candidate] = candidate_share
+        holding = sum(1 for words in read if any(shares.keys() & place.keys() for place in words.places))
+        rarity = math.log(1 + (len(read) - holding + _RARITY_SMOOTHING) / (holding + _RARITY_SMOOTHING))
+        searched.append(_SearchedWord(word=word, weight=rarity ** _RARITY_POWER, shares=shares))
+    return searched
+
+
+def _match(words: _NoteWords, searched: list[_SearchedWord]) -> Match | None:
     score = 0.0
     found = []
-    found_in = []
-    for word in wanted:
+    found_in = set()
+    for wanted in searched:
         word_score = 0.0
-        for place, (words, worth) in places.items():
-            best = max((share(word, candidate) for candidate in words), default=0.0)
+        for place, worth in _PLACE_WORTH.items():
+            best = wanted.best_share(getattr(words, place))
             if best:
                 word_score += worth * best
-                found_in.append(place)
-        mentions = sum(share(word, candidate) for candidate in text_words)
+                found_in.add(place)
+        mentions = wanted.mentions(words.text)
         if mentions:
-            word_score += _TEXT_WORTH * min(mentions, _TEXT_MENTIONS_COUNTED)
-            found_in.append('text')
+            word_score += _TEXT_WORTH * mentions
+            found_in.add('text')
         if word_score:
-            found.append(word)
-            score += word_score
+            found.append(wanted)
+            score += word_score * wanted.weight
     if not found:
         return None
-    if wanted == tuple(words_of(note.name)):
-        score += _WHOLE_NAME_WORTH
-    order = [*places, 'text']
+    weights = {wanted.word: wanted.weight for wanted in searched}
+    named_for_topic = bool(words.name) and all(word in weights for word in words.name)
+    if named_for_topic:
+        score += _WHOLE_NAME_WORTH * sum(weights[word] for word in words.name)
+    share_of_topic = sum(wanted.weight for wanted in found) / (sum(weights.values()) or 1.0)
     return Match(
-        note=note,
-        score=score * len(found) / len(wanted),
-        found=tuple(found),
-        found_in=tuple(place for place in order if place in found_in),
-        excerpt=_excerpt(body, wanted),
+        note=words.note,
+        score=score * share_of_topic,
+        found=tuple(wanted.word for wanted in found),
+        share_of_topic=share_of_topic,
+        found_in=tuple(place for place in (*_PLACE_WORTH, 'text') if place in found_in),
+        named_for_topic=named_for_topic,
     )
 
 
-def _excerpt(body: str, wanted: tuple[str, ...]) -> str | None:
-    """The first line of the text holding a searched word, on one line and cut to a readable length."""
-    for line in body.splitlines():
+def _with_section(match: Match, body: str, searched: list[_SearchedWord]) -> Match:
+    """The match with the section whose own text mentions the searched words most, the rarer words counting for more."""
+    best = None
+    best_score = 0.0
+    for section in sections_of(body):
+        section_words = Counter(words_of(section.own_text))
+        score = sum(wanted.weight * wanted.mentions(section_words) for wanted in searched)
+        if score > best_score:
+            best, best_score = section, score
+    if best is None:
+        return match
+    return dataclasses.replace(match, section=best, excerpt=_excerpt(best, tuple(wanted.word for wanted in searched)))
+
+
+def _excerpt(section: Section, wanted: tuple[str, ...]) -> str | None:
+    """The first line below the section's heading that holds a searched word, on one line and cut to a readable length."""
+    lines = section.own_text.splitlines()
+    for line in lines if section.heading is None else lines[1:]:
         if any(share(word, candidate) for candidate in words_of(line) for word in wanted):
             excerpt = ' '.join(line.split())
             if len(excerpt) > _LONGEST_EXCERPT:

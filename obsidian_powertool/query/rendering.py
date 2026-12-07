@@ -3,9 +3,12 @@
 import json
 import math
 
-from obsidian_powertool.query.search import SearchResult
+from obsidian_powertool.query.search import Match, SearchResult
+from obsidian_powertool.query.sections import Section
 from obsidian_powertool.query.summary import UNSET, Group, Summary
 from obsidian_powertool.query.vault import ShownNote, VaultNote
+
+_NO_MATCH = "No notes match."
 
 
 def as_json(data) -> str:
@@ -52,7 +55,7 @@ def note_data(note: VaultNote) -> dict:
 
 def notes_text(notes: list[VaultNote], fields: tuple[str, ...]) -> str:
     if not notes:
-        return "No notes match."
+        return _NO_MATCH
     return '\n'.join(note_line(note, fields) for note in notes)
 
 
@@ -92,12 +95,11 @@ def summary_data(summary: Summary) -> dict:
 
 def search_text(result: SearchResult, fields: tuple[str, ...]) -> str:
     if not result.matches:
-        return "No notes match."
+        return _NO_MATCH
     lines = []
     for match in result.matches:
         lines.append(f"{note_line(match.note, fields)}  found in: {', '.join(match.found_in)}")
-        if match.excerpt is not None:
-            lines.append(f"    {match.excerpt}")
+        lines += _where_lines(match)
     if result.total > len(result.matches):
         lines.append(f"... and {result.total - len(result.matches)} more; raise --limit to see them.")
     if result.neighbours:
@@ -108,11 +110,26 @@ def search_text(result: SearchResult, fields: tuple[str, ...]) -> str:
     return '\n'.join(lines)
 
 
+def _where_lines(match: Match) -> list[str]:
+    """Example: "    under 'Leader election' (24 words): A follower that hears no heartbeat becomes a candidate." """
+    if match.section is None:
+        return []
+    if match.section.heading is None:
+        return [] if match.excerpt is None else [f"    {match.excerpt}"]
+    under = f"    under '{match.section.heading}' ({_counted(match.section.word_count, 'word')})"
+    return [under if match.excerpt is None else f"{under}: {match.excerpt}"]
+
+
 def search_data(result: SearchResult) -> dict:
     return {
         'total': result.total,
         'matches': [
-            note_data(match.note) | {'found': list(match.found), 'found_in': list(match.found_in), 'excerpt': match.excerpt}
+            note_data(match.note) | {
+                'found': list(match.found),
+                'found_in': list(match.found_in),
+                'section': None if match.section is None else _section_data(match.section),
+                'excerpt': match.excerpt,
+            }
             for match in result.matches
         ],
         'linked': [
@@ -133,6 +150,11 @@ def shown_note_text(shown: ShownNote, fields: tuple[str, ...]) -> str:
     if shown.text is not None:
         lines += ['', shown.text]
     return '\n'.join(lines)
+
+
+def _section_data(section: Section) -> dict:
+    """`heading` is None for the text above the note's first heading."""
+    return {'heading': section.heading, 'level': section.level, 'words': section.word_count}
 
 
 def shown_note_data(shown: ShownNote) -> dict:
