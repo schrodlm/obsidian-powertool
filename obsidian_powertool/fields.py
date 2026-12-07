@@ -1,6 +1,5 @@
 """What `set` does: change what one front matter field of a note says, and nothing else in the note."""
 
-import os
 import re
 from pathlib import Path
 
@@ -39,22 +38,14 @@ def set_field(note_file: Path, field: str, value: str | None) -> str | None:
     """
     # A link to a note is followed, so the note is changed and the link stays a link.
     note_file = note_file.resolve()
+    content = note_files.read(note_file)
     try:
-        # Bytes, so that reading and writing leave every line end as it is.
-        content = note_file.read_bytes().decode('utf-8')
         before = FrontMatter(content.removeprefix(_BYTE_ORDER_MARK)).get(field)
         changed = with_field(content, field, value)
-        if changed != content:
-            # Moving a new file into place needs no right to write the note itself, so that right is asked for here.
-            if not os.access(note_file, os.W_OK):
-                raise VaultError(f"Cannot write {note_file.name}: the note is read-only.")
-            note_files.replace(note_file, changed)
-    except UnicodeDecodeError as error:
-        raise VaultError(f"Cannot change {note_file.name}: it is not UTF-8 text.") from error
     except ValueError as error:
         raise VaultError(f"Cannot change {note_file.name}: {error}.") from error
-    except OSError as error:
-        raise VaultError(f"Cannot write {note_file.name}: {error}") from error
+    if changed != content:
+        note_files.replace(note_file, changed)
     return None if before is None else str(before)
 
 
