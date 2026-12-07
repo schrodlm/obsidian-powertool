@@ -16,7 +16,7 @@ from obsidian_powertool.staging import Staging
 
 def run(config: Config) -> tuple[list[Problem], int]:
     """
-    Convert the vault into the site, or with --validate only check it.
+    Convert the vault into the site, or for a check only validate it.
 
     Any error stops the run before the site is touched, and the site's folders are replaced only
     once every page is written.

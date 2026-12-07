@@ -1,0 +1,153 @@
+"""The queries as commands of the program, and `set`, the one command that changes a note."""
+
+import argparse
+import os
+import sys
+from collections.abc import Mapping
+from pathlib import Path
+
+from obsidian_powertool.errors import ConfigError, VaultError
+from obsidian_powertool.fields import parse_assignment, set_field
+from obsidian_powertool.query import rendering
+from obsidian_powertool.query.search import search
+from obsidian_powertool.query.selection import Condition, Selection
+from obsidian_powertool.query.settings import VAULT_VARIABLE, QuerySettings, locate_vault, vault_path
+from obsidian_powertool.query.summary import summarize
+from obsidian_powertool.query.vault import Vault
+
+_EXAMPLES = """\
+examples:
+  obsidian-powertool summary
+  obsidian-powertool find leader election --limit 5
+  obsidian-powertool notes --tag embedded --where state=shaky
+  obsidian-powertool notes --folder notes --where state=      (notes that do not set the field)
+  obsidian-powertool show "notes/RAFT.md" --no-text
+  obsidian-powertool set "notes/RAFT.md" state=solid
+"""
+
+_NOTE_LINE = """
+every note is printed on one line:
+  notes/RAFT.md  [distributed_system]  state=solid  109 words
+  its path in the vault, its tags, the fields the vault's settings choose, and its length.
+  'placeholder' marks a note with no text yet, 'draft' a note its front matter marks 'draft: true'.
+  A field means what the vault's owner means by it; the summary's about note may say.
+"""
+
+_DEFAULT_LIMIT = 10
+
+
+def run(arguments: argparse.Namespace) -> int:
+    """Carry out the command the arguments ask for, print its answer, and return the exit code."""
+    try:
+        print(answer(arguments, os.environ, Path.cwd()))
+        sys.stdout.flush()
+    except (VaultError, ConfigError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    except BrokenPipeError:
+        # The reader, such as `head`, has what it wanted; Python would complain again when it closes the output.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 1
+    except OSError as error:
+        print(f"error: {error.strerror}: {error.filename}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def answer(arguments: argparse.Namespace, environment: Mapping[str, str], working_directory: Path) -> str:
+    """
+    What one command prints.
+
+    Raises:
+        VaultError: when there is no vault to ask, or the command names a note the vault does not have.
+        ConfigError: when the vault's query settings are not valid.
+    """
+    root = locate_vault(arguments.vault, environment, working_directory)
+    settings = QuerySettings.of(root)
+    vault = Vault.read(root, settings.exclude)
+    return arguments.handler(vault, settings, arguments)
+
+
+def _summary(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
+    summary = summarize(vault, settings)
+    return rendering.as_json(rendering.summary_data(summary)) if arguments.json else rendering.summary_text(summary)
+
+
+def _notes(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
+    notes = _selection(arguments).of(vault)
+    if arguments.json:
+        return rendering.as_json([rendering.note_data(note) for note in notes])
+    return rendering.notes_text(notes, settings.fields)
+
+
+def _find(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
+    result = search(vault, _selection(arguments).of(vault), ' '.join(arguments.words), arguments.limit)
+    return rendering.as_json(rendering.search_data(result)) if arguments.json else rendering.search_text(result, settings.fields)
+
+
+def _show(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
+    shown = vault.shown(vault.named(arguments.note), with_text=arguments.text)
+    return rendering.as_json(rendering.shown_note_data(shown)) if arguments.json else rendering.shown_note_text(shown, settings.fields)
+
+
+def _set(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
+    note = vault.named(arguments.note)
+    field, value = parse_assignment(arguments.field)
+    before = set_field(vault.root / note.path, field, value)
+    if arguments.json:
+        return rendering.as_json(rendering.change_data(note, field, before, value))
+    return rendering.change_text(note, field, before, value)
+
+
+def _selection(arguments: argparse.Namespace) -> Selection:
+    return Selection(
+        tags=tuple(arguments.tag),
+        conditions=tuple(Condition.parse(condition) for condition in arguments.where),
+        folder=None if arguments.folder is None else vault_path(arguments.folder),
+    )
+
+
+def add_commands(commands: argparse._SubParsersAction):
+    """Add the queries, and `set`, to the program's commands."""
+    # Given to every command, so the options that say which vault and which form the answer takes work on all of them.
+    everywhere = argparse.ArgumentParser(add_help=False)
+    everywhere.add_argument('--vault', metavar='DIR',
+                            help=f'The vault to ask (default: the vault the command runs in, else ${VAULT_VARIABLE})')
+    everywhere.add_argument('--json', action='store_true', help='Print the answer as JSON')
+
+    selecting = argparse.ArgumentParser(add_help=False)
+    selecting.add_argument('--tag', action='append', default=[], metavar='TAG',
+                           help='Only notes with this tag or one nested below it; repeat to require several')
+    selecting.add_argument('--where', action='append', default=[], metavar='FIELD[=VALUE]',
+                           help="Only notes whose front matter field says VALUE; 'FIELD=' for notes that do not set "
+                                "it, 'FIELD' for notes that set it to anything; repeat to require several")
+    selecting.add_argument('--folder', metavar='DIR', help='Only notes in this folder of the vault')
+
+    def command(name: str, handler, parents: list, description: str, prints_notes: bool) -> argparse.ArgumentParser:
+        added = commands.add_parser(name, parents=[everywhere, *parents], help=description, description=description,
+                                    epilog=_EXAMPLES + (_NOTE_LINE if prints_notes else ''),
+                                    formatter_class=argparse.RawDescriptionHelpFormatter)
+        added.set_defaults(handler=handler, run=run)
+        return added
+
+    command('summary', _summary, [], 'What the vault holds: its notes counted by folder and by tag', prints_notes=False)
+    command('notes', _notes, [selecting], 'The notes with a tag, in a folder, or with a field set', prints_notes=True)
+    find = command('find', _find, [selecting], 'The notes relevant to a topic, best first, and the notes linked with them', prints_notes=True)
+    find.add_argument('words', nargs='+', metavar='WORD', help='What the notes should be about')
+    find.add_argument('--limit', type=_count, default=_DEFAULT_LIMIT, metavar='N',
+                      help=f'How many notes to show (default: {_DEFAULT_LIMIT})')
+    show = command('show', _show, [], 'One note: the notes it links to, the notes that link to it, and its text', prints_notes=True)
+    show.add_argument('note', metavar='NOTE', help="The note's path, name or alias")
+    show.add_argument('--no-text', dest='text', action='store_false',
+                      help='Leave the text out, to follow links from note to note cheaply')
+    change = command('set', _set, [], "Change what one front matter field of a note says; nothing else in the note changes", prints_notes=False)
+    change.add_argument('note', metavar='NOTE', help="The note's path, name or alias")
+    change.add_argument('field', metavar='FIELD=VALUE', help="The field and its new text; 'FIELD=' removes the field")
+
+
+def _count(text: str) -> int:
+    count = int(text)
+    if count < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return count
+
