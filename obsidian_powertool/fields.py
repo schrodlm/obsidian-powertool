@@ -25,6 +25,21 @@ def parse_assignment(text: str) -> tuple[str, str | None]:
     return field.strip(), value.strip() or None
 
 
+def parse_new_field(text: str) -> tuple[str, str]:
+    """
+    A field of a note that is being created and its value, as typed on the command line.
+
+    Example: 'state=new' -> ('state', 'new')
+
+    Raises:
+        VaultError: when the text is no field with a value.
+    """
+    field, value = parse_assignment(text)
+    if value is None:
+        raise VaultError(f"Give a new note's field a value, as 'state=new': '{text}'")
+    return field, value
+
+
 def set_field(note_file: Path, field: str, value: str | None) -> str | None:
     """
     Give a field of the note a text value, or with None remove it, and write the note back with that one line of its
@@ -64,7 +79,7 @@ def with_field(content: str, field: str, value: str | None) -> str:
     before = FrontMatter(note)
     if before.yaml_error is not None:
         raise ValueError(f"its front matter is not valid YAML: {before.yaml_error}")
-    if not _is_field_name(field):
+    if not is_field_name(field):
         raise ValueError(f"'{field}' cannot be written as a field's name")
 
     span = scanning.front_matter_span(note)
@@ -130,7 +145,7 @@ class _Line:
         self.end = line[len(self.text):]
 
 
-def _is_field_name(text: str) -> bool:
+def is_field_name(text: str) -> bool:
     """Whether YAML reads the text as a field's name and as that same text: 'state' is, 'true', '#x' and 'a: b' are not."""
     try:
         return yaml.safe_load(f"{text}: x") == {text: 'x'}

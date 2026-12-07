@@ -1,4 +1,4 @@
-"""The queries as commands of the program, and the two commands that write: `set` and `append`."""
+"""The queries as commands of the program, and the three commands that write: `set`, `append` and `create`."""
 
 import argparse
 import datetime
@@ -8,10 +8,11 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from obsidian_powertool.errors import ConfigError, VaultError
-from obsidian_powertool.fields import parse_assignment, set_field
+from obsidian_powertool.fields import parse_assignment, parse_new_field, set_field
 from obsidian_powertool.query import rendering
 from obsidian_powertool.query.adding import add_text
 from obsidian_powertool.query.gathering import gather
+from obsidian_powertool.query.new_notes import create_note
 from obsidian_powertool.query.search import search
 from obsidian_powertool.query.selection import Condition, Selection, changed_since, newest_first
 from obsidian_powertool.query.settings import VAULT_VARIABLE, QuerySettings, locate_vault, vault_path
@@ -33,6 +34,7 @@ examples:
   obsidian-powertool show "RAFT#Leader election"
   obsidian-powertool set "notes/RAFT.md" state=solid
   obsidian-powertool append "RAFT#Log" "Entries are never rewritten."
+  obsidian-powertool create notes/Paxos --tag distributed - < paxos.md      (the text comes from the input)
 """
 
 _NOTE_LINE = """
@@ -139,6 +141,12 @@ def _append(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace
     return rendering.as_json(rendering.added_data(note, added)) if arguments.json else rendering.added_text(note, added)
 
 
+def _create(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
+    fields = tuple(parse_new_field(field) for field in arguments.field)
+    created = create_note(vault, settings.exclude, arguments.path, tuple(arguments.tag), fields, _text_given(arguments.text))
+    return rendering.as_json(rendering.created_data(created)) if arguments.json else rendering.created_text(created)
+
+
 def _text_given(text: str) -> str:
     """
     The text an argument gives, or the text on the input when the argument is '-'.
@@ -228,6 +236,14 @@ def add_commands(commands: argparse._SubParsersAction):
                              "section says itself, above its deeper sections")
     append.add_argument('text', metavar='TEXT',
                         help="The text to add; '-' reads it from the input, and a text that starts with '-' goes after '--'")
+    create = command('create', _create, [], 'Write a note the vault does not have yet; a note that is there is never replaced',
+                     prints_notes=False)
+    create.add_argument('path', metavar='PATH', help="Where in the vault the note goes, such as 'notes/Paxos'")
+    create.add_argument('text', metavar='TEXT', nargs='?', default='',
+                        help="The note's text; '-' reads it from the input, and without it the note is a placeholder")
+    create.add_argument('--tag', action='append', default=[], metavar='TAG', help='A tag for its front matter; repeat for several')
+    create.add_argument('--field', action='append', default=[], metavar='FIELD=VALUE',
+                        help='A field for its front matter; repeat for several')
 
 
 def _count(text: str) -> int:
