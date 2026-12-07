@@ -41,6 +41,8 @@ def replace(note_file: Path, was: str, content: str):
         try:
             with os.fdopen(handle, 'wb') as file:
                 file.write(content.encode('utf-8'))
+                file.flush()
+                os.fsync(file.fileno())
             shutil.copymode(note_file, temporary)
             # Whoever wrote the note since it was read, the owner in Obsidian most likely, would lose that text.
             if note_file.read_bytes() != was.encode('utf-8'):
