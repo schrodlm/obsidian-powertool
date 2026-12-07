@@ -14,6 +14,10 @@ except ImportError:
 
 from obsidian_powertool.errors import VaultError
 
+# The mark some editors put at the very start of a file; a note's content starts after it.
+BYTE_ORDER_MARK = '\ufeff'
+
+
 def read(note_file: Path) -> str:
     """
     The note's content with every line end as the file has it.

@@ -9,9 +9,6 @@ from obsidian_powertool import note_files, scanning
 from obsidian_powertool.errors import VaultError
 from obsidian_powertool.front_matter import FrontMatter, yaml_text
 
-# The mark some editors put at the very start of a file; front matter starts after it.
-_BYTE_ORDER_MARK = '\ufeff'
-
 
 def parse_assignment(text: str) -> tuple[str, str | None]:
     """
@@ -38,7 +35,7 @@ def set_field(note_file: Path, field: str, value: str | None) -> str | None:
     """
     content = note_files.read(note_file)
     try:
-        before = FrontMatter(content.removeprefix(_BYTE_ORDER_MARK)).get(field)
+        before = FrontMatter(content.removeprefix(note_files.BYTE_ORDER_MARK)).get(field)
         changed = with_field(content, field, value)
     except ValueError as error:
         raise VaultError(f"Cannot change {note_file.name}: {error}.") from error
@@ -62,7 +59,7 @@ def with_field(content: str, field: str, value: str | None) -> str:
             matter is not valid YAML or is never closed, the field's value spans several lines or is followed by a
             comment, or the field is written twice or in a form only YAML's own reader can find.
     """
-    mark = _BYTE_ORDER_MARK if content.startswith(_BYTE_ORDER_MARK) else ''
+    mark = note_files.BYTE_ORDER_MARK if content.startswith(note_files.BYTE_ORDER_MARK) else ''
     note = content[len(mark):]
     before = FrontMatter(note)
     if before.yaml_error is not None:
