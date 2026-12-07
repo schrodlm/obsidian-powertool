@@ -1,8 +1,9 @@
-# obsidian-md-converter
+# obsidian-powertool
 
 Publishes chosen folders of an Obsidian vault to a static site: it turns
 Obsidian's own syntax into what the site understands, and checks the notes
-before anything is published.
+before anything is published. It also answers queries about the vault, for an
+AI agent that works with the vault's owner.
 
 ## Language
 
@@ -123,6 +124,34 @@ the processor only where sites differ: a page's path and address, its heading
 anchors, the front matter fields the site needs (such as a Jekyll layout), and
 the Markdown text of structures such as images. It never reads the vault.
 _Avoid_: target, converter, renderer, exporter
+
+### Asking
+
+**Query**:
+One question asked of the vault, such as which notes are about a topic. It
+reads every note of the vault, published or not, and writes nothing. Changing
+a field of a note is a command of its own, not a query.
+_Avoid_: search (for a query in general), lookup, command
+
+**Field**:
+One `key: value` of a note's front matter. A query compares and counts what a
+field says without knowing what it means.
+_Avoid_: property, attribute, metadata
+
+**Tag**:
+A word a note files itself under, given in its front matter or as `#tag` in
+its text. A nested tag, `#area/topic`, is also filed under `area`.
+_Avoid_: label, category
+
+**Summary**:
+A query's count of the whole vault: its notes by folder, by tag and by what
+chosen fields say.
+_Avoid_: overview, map, index
+
+**About note**:
+The note a vault's settings name to describe the vault or its owner. The
+summary prints its text below the vault's counts.
+_Avoid_: profile, readme
 
 **Normalized Markdown**:
 The processor-neutral form of a page that any site can build on, defined by a

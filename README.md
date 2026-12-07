@@ -1,27 +1,29 @@
-# obsidian-md-converter
+# obsidian-powertool
 
-Publish chosen folders of your Obsidian vault to a static site, with any site
-generator you like.
+Two things for an Obsidian vault, in one command:
 
-You write notes in Obsidian, with `[[wikilinks]]`, `![[image embeds]]` and
-headings you link to. A static site generator such as Astro, Hugo or Jekyll
-doesn't understand any of that. This tool turns your notes into Markdown the
-site understands, and checks them before anything is published, so a broken
-link or a bad front matter never reaches your site.
+- **Publish** chosen folders to a static site, with any site generator you
+  like. Your notes are checked first, so a link to a note that is not there
+  never reaches the site.
+- **Ask** the vault what its notes say, from the command line. This is made for
+  AI agents: an agent that works with you can find what you have written about
+  a topic in one call, and read only the notes that matter.
 
-```markdown
-In your vault, notes/2PC.md:              On your site, notes/2pc.md:
+You keep writing in Obsidian. Nothing here needs the Obsidian app running.
 
-See [[tmux#Prefix key|the prefix]].       See [the prefix](tmux.md#prefix-key).
-![[flow.png|200]]                         ![Image](/assets/img/flow.png)
-```
-
-You keep writing in Obsidian. You choose and style the site yourself.
+The tool was called `obsidian-md-converter` before version 0.4.0. That command
+still works, with the options it had, and tells you its new name. When you
+move to the new one: `--validate` became the `check` command, a run without it
+became `publish`, and both read `.obsidian-powertool.yaml` from the folder you
+run them in, so a config file with that name in the vault's root needs no
+`--config`. The pre-commit hook runs `check`; keep its `args` only while your
+config file has another name.
 
 ## Contents
 
 - [Install](#install)
-- [Quick start](#quick-start)
+- [Asking the vault](#asking-the-vault)
+- [Publishing: quick start](#publishing-quick-start)
 - [Choosing what to publish](#choosing-what-to-publish)
 - [Choosing the site format](#choosing-the-site-format)
 - [What happens to your notes](#what-happens-to-your-notes)
@@ -35,16 +37,124 @@ You keep writing in Obsidian. You choose and style the site yourself.
 You need Python 3.10 or newer.
 
 ```sh
-pip install git+https://github.com/schrodlm/obsidian-md-converter
+pip install git+https://github.com/schrodlm/obsidian-powertool
 ```
 
-This installs the `obsidian-md-converter` command. To pin a release, add it to
-the address, for example `...obsidian-md-converter@v0.3.0`.
+This installs the `obsidian-powertool` command. To pin a release, add it to
+the address, for example `...obsidian-powertool@v0.4.0`.
 
-## Quick start
+## Asking the vault
 
-1. **Write a config file** next to your vault, for example
-   `.obsidian-md-converter.yaml`:
+A vault is a knowledge base, but only for someone who can open Obsidian. An AI
+agent sees a folder of files: to learn what you know about a topic it has to
+list folders, guess file names and read whole notes, which is slow and fills
+its context with text it did not need. These commands give it the short
+answer instead, on lines it can act on:
+
+```
+$ obsidian-powertool find leader election --limit 2
+notes/Leader election.md  [distributed_system]  state=shaky  152 words  found in: name, text
+    A process that notices the coordinator is silent sends ELECTION to every process with a higher id.
+notes/RAFT.md  [distributed_system]  state=solid  109 words  found in: text
+    1. Leader election uses random timeouts.
+... and 19 more; raise --limit to see them.
+
+Linked with these:
+notes/Consensus.md  [distributed_system]  799 words  linked with: Leader election, RAFT
+```
+
+Every line names one note: its path, its tags, the front matter fields you
+chose to show, and its length, so the agent knows what reading it will cost.
+
+| Command | Prints | An agent uses it to |
+|---|---|---|
+| `summary` | the vault's notes counted by folder and by tag, below a note about you | learn who it is working with and what the vault covers, once per session |
+| `find WORD...` | the notes about a topic, best first, then notes linked with them | see what you already wrote before it explains or builds on a topic |
+| `notes` | the notes with a tag, in a folder, or with a field set | list an area, or every note in some state |
+| `show NOTE` | one note: what it links to, what links to it, and its text | read a note, or with `--no-text` follow links from note to note |
+| `set NOTE FIELD=VALUE` | the change it made | record something about a note, such as how well you recalled it |
+
+Only `set` writes. It changes one line of one note's front matter, or gives a
+note without front matter one holding that field. Every other character of
+the note stays as you wrote it.
+
+### Which vault
+
+The vault named by `--vault`, else the vault the command runs inside (the
+nearest folder with `.obsidian` in it), else the one the `OBSIDIAN_VAULT`
+environment variable names. Set the variable once, and the commands work from
+any folder, which is where an agent usually is.
+
+### Telling your agent
+
+An agent uses the commands once it knows they exist. One paragraph in its
+instructions is enough, for example in a `CLAUDE.md`:
+
+```markdown
+My notes are an Obsidian vault, and it is the record of what I know. Before
+you explain a topic to me or build on one, run `obsidian-powertool find
+<topic>` and read the notes that matter with `obsidian-powertool show`.
+`obsidian-powertool summary` says who I am and what the vault covers.
+```
+
+### Choosing notes
+
+`notes` and `find` take the same options, and a note must pass all of them:
+
+```sh
+obsidian-powertool notes --tag embedded          # the tag, or one nested below it
+obsidian-powertool notes --where state=shaky     # a front matter field says so
+obsidian-powertool notes --where state=          # the field is not set
+obsidian-powertool notes --where state           # the field is set to anything
+obsidian-powertool find raft --folder notes --tag distributed_system
+```
+
+Tags come from the front matter and from `#tags` in the text. A field is any
+key of your front matter. The tool doesn't know what `state` means; it
+compares what the note says, and your about note can tell the agent what you
+mean by it.
+
+### Finding
+
+A searched word counts most in a note's name or alias, then in its tags, its
+headings and its text. Case and accents don't matter, and a word of three
+letters or more also matches the start of a longer one: `problem` finds
+`ABA problém`, and `replic` finds `replication`. A note that holds only some
+of the words keeps that share of its score. Below the matches come the notes
+linked with most of them, which are often the ones a topic rests on.
+
+Links are resolved the way Obsidian resolves them, across the whole vault: a
+note in the linking note's folder first, then a path from the vault's root,
+then any note whose path ends that way.
+
+### Settings
+
+Settings are optional, and live under `query` in the vault's
+`.obsidian-powertool.yaml`, the same file that configures publishing.
+
+```yaml
+query:
+  about: "About me"        # a note printed in the summary, about the vault or you
+  fields: [state]          # fields shown beside every note and counted in the summary
+  exclude: [templates]     # folders and notes that these commands leave out
+```
+
+The about note is where you describe yourself and your vault to an agent, in
+your own words. With `fields: [state]`, every line shows the note's state, and
+the summary counts each folder's and tag's notes by it:
+
+```
+Tags
+  distributed_system  75  state: shaky 12, solid 4, (unset) 59
+  embedded            11  state: shaky 1, (unset) 10
+```
+
+`--json` prints any answer as JSON, for a program.
+
+## Publishing: quick start
+
+1. **Write a config file** named `.obsidian-powertool.yaml` in your vault's
+   root:
 
    ```yaml
    paths:
@@ -63,17 +173,20 @@ the address, for example `...obsidian-md-converter@v0.3.0`.
      type: markdown                 # plain Markdown for any site
    ```
 
-2. **Check your notes** without writing anything:
+2. **Check your notes** without writing anything, from the vault's root:
 
    ```sh
-   obsidian-md-converter --config .obsidian-md-converter.yaml --validate
+   obsidian-powertool check
    ```
 
 3. **Publish:**
 
    ```sh
-   obsidian-md-converter --config .obsidian-md-converter.yaml --force
+   obsidian-powertool publish --force
    ```
+
+   The config file is found in the folder you run the command in. From
+   anywhere else, name it with `--config <file>`.
 
    `--force` creates the site folders the first time. Without it, a missing
    site folder is an error, which protects you from a typo in a path.
@@ -227,8 +340,8 @@ sensible fallback.
 | `missing-heading` | warning | a link names a heading its note doesn't have; it points at the page |
 | `dataview-query` | warning | a Dataview query was left out, since only Obsidian can run it |
 
-`--validate` runs every check and writes nothing. That makes it a good
-pre-commit hook.
+`obsidian-powertool check` runs every check and writes nothing. That makes it
+a good pre-commit hook.
 
 ## Running it automatically
 
@@ -237,11 +350,10 @@ committed. In the vault's `.pre-commit-config.yaml`:
 
 ```yaml
 repos:
-  - repo: https://github.com/schrodlm/obsidian-md-converter
-    rev: v0.3.0
+  - repo: https://github.com/schrodlm/obsidian-powertool
+    rev: v0.4.0
     hooks:
       - id: obsidian-validate
-        args: ["--config", ".obsidian-md-converter.yaml"]
 ```
 
 **In CI**, install the tool and run it with your config whenever the vault
@@ -252,21 +364,47 @@ changes, then commit the converted pages to your site's repository.
 ### Command line
 
 ```
-obsidian-md-converter [--config FILE] [--validate] [--force] [--fix]
-                      [--obsidian-root DIR] [--output-root DIR]
-                      [--obsidian-image-dir DIR] [--output-image-dir DIR]
+obsidian-powertool publish [--config FILE] [--force] [--fix]
+                           [--obsidian-root DIR] [--output-root DIR]
+                           [--obsidian-image-dir DIR] [--output-image-dir DIR]
+obsidian-powertool check   [--config FILE] [--fix] [the same four overrides]
 ```
 
 | Option | Does |
 |---|---|
-| `--config FILE` | the config file; without it, `config.yaml` next to the package |
-| `--validate` | check every note and write nothing |
+| `--config FILE` | the config file; without it, `.obsidian-powertool.yaml` in the folder you run the command in |
 | `--force` | create missing site folders |
 | `--fix` | fix what can be fixed in the vault itself (tabs in front matter) |
 | `--obsidian-root`, `--output-root` | override the config's roots; relative to where you run the command |
 | `--obsidian-image-dir`, `--output-image-dir` | override the image folders |
 
-The command exits with `1` when there is an error, so scripts and CI notice.
+Both exit with `1` when there is an error, so scripts and CI notice.
+
+```
+obsidian-powertool summary
+obsidian-powertool notes [--tag TAG]... [--where FIELD[=VALUE]]... [--folder DIR]
+obsidian-powertool find WORD... [--limit N] [--tag TAG]... [--where FIELD[=VALUE]]... [--folder DIR]
+obsidian-powertool show NOTE [--no-text]
+obsidian-powertool set NOTE FIELD=VALUE
+```
+
+Each of these also takes `--vault DIR` and `--json`.
+
+| Option | Does |
+|---|---|
+| `--vault DIR` | the vault to ask; without it, the vault the command runs in, else `$OBSIDIAN_VAULT` |
+| `--json` | print the answer as JSON |
+| `--tag TAG` | only notes with the tag or one nested below it; repeat to require several |
+| `--where FIELD=VALUE` | only notes whose field says so; `FIELD=` for unset, `FIELD` for set to anything |
+| `--folder DIR` | only notes in this folder of the vault |
+| `--limit N` | how many notes `find` shows; 10 without it |
+| `--no-text` | `show` leaves the note's text out |
+
+`NOTE` is a note's path, name or alias. When several notes share the name,
+give the path. `set NOTE FIELD=` removes the field. A field whose value spans
+several lines, such as a list written one item per line, is not changed. The
+commands exit with `1` when they cannot answer: there is no vault, the note is
+not there, or the settings are not valid.
 
 ### Config file
 
@@ -281,7 +419,10 @@ The command exits with `1` when there is an error, so scripts and CI notice.
 | `processor.links` | Markdown only: `files` (default) or `urls` |
 | `processor.default_layout` | Jekyll only: the layout a page gets when it names none |
 | `processor.permalink` | Jekyll only: `pretty` for addresses ending in `/` |
-| `runtime.validate_only`, `runtime.force_create`, `runtime.fix_source` | defaults for `--validate`, `--force` and `--fix` |
+| `runtime.validate_only`, `runtime.force_create`, `runtime.fix_source` | defaults for `check`, `--force` and `--fix` |
+| `query.about` | the note printed in the summary, below the vault's counts |
+| `query.fields` | the front matter fields shown beside every note and counted in the summary |
+| `query.exclude` | folders and notes that the asking commands and `set` leave out |
 
 [config.yaml](config.yaml) is a commented example.
 
