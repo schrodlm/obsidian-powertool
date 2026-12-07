@@ -7,7 +7,8 @@ Two things for an Obsidian vault, in one command:
   never reaches the site.
 - **Ask** the vault what its notes say, from the command line. This is made for
   AI agents: an agent that works with you can find what you have written about
-  a topic in one call, and read only the notes that matter.
+  a topic in one call, and read only the notes that matter. It can also add
+  to your notes, by commands that cannot take away what you wrote.
 
 You keep writing in Obsidian. Nothing here needs the Obsidian app running.
 
@@ -79,10 +80,13 @@ long note the agent can read those 64 words and leave the other thousand.
 | `unwritten` | the notes that are linked but not written yet, the most linked first | tell you what your notes point at and never explain |
 | `tasks` | the open tasks, `- [ ] text`, with their note, line and heading | see what you still mean to do |
 | `set NOTE FIELD=VALUE` | the change it made | record something about a note, such as how well you recalled it |
+| `append NOTE[#HEADING] TEXT` | where the text went | add to a note, or to one section of it |
+| `create PATH [TEXT]` | the new note, and the notes that linked it already | write a note the vault does not have yet |
 
-Only `set` writes. It changes one line of one note's front matter, or gives a
-note without front matter one holding that field. Every other character of
-the note stays as you wrote it.
+Three commands write. `set` changes one line of one note's front matter, or
+gives a note without front matter one holding that field. `append` and
+`create` only add: text at the end of a note or of a section, and a note
+where none is. Neither can replace or remove a character that is there.
 
 ### Which vault
 
@@ -144,6 +148,41 @@ own, such as `- [/]`.
 
 The moment a note changed is its file's modification time, so a vault
 freshly cloned from Git says every note changed at the moment of the clone.
+
+### Adding to the vault
+
+```sh
+obsidian-powertool append "RAFT#Log" "Entries are never rewritten."
+obsidian-powertool append Journal - < today.md                       # the text comes from the input
+obsidian-powertool create notes/Paxos "A protocol." --tag distributed --field state=new
+```
+
+`append` puts the text at the end of the note, or with `#HEADING` at the end
+of what that section says itself, above its deeper sections. It leaves a
+blank line above the text, except that a list item continues the list above
+it and text right below a heading follows it directly. The heading is given
+whole, in any case: its start, which is enough for `show`, is not enough to
+write by, and a heading the note has twice is refused, as the place would be
+a guess. Text may bring headings of its own, deeper than the section it goes
+into and not ones the note has already, so that every link to a heading
+keeps leading where it led.
+
+Before the note is written, it is read back with the text in it: unless
+every heading and link outside the text is read as before, nothing is
+written. That refuses text that opens code, a comment or a formula and never
+closes it, and text added to a note that leaves code open. A note that
+changed between being read and being written, because you saved it in
+Obsidian meanwhile, is not written either, and two agents adding to one note
+at the same moment each get their text in or are told to ask again.
+
+`create` takes the note's path in the vault, with or without `.md`, and makes
+the folders above it. A note that is there is never replaced. A path that
+differs from an existing one only in the case of its letters is refused, and
+so is a name another note has anywhere in the vault, because a link by that
+name could then lead to the new note instead. When other notes link the new one already, it says
+which, so `unwritten` followed by `create` is how an agent fills what your
+notes point at. Without text the note is a placeholder, and text that starts
+with front matter of its own is taken as the whole note.
 
 ### Finding
 
@@ -455,6 +494,8 @@ obsidian-powertool find WORD... [--limit N] [SELECTION]
 obsidian-powertool gather WORD... [--max-words N] [SELECTION]
 obsidian-powertool show NOTE[#HEADING|#^BLOCK] [--no-text] [--outline]
 obsidian-powertool set NOTE FIELD=VALUE
+obsidian-powertool append NOTE[#HEADING] TEXT
+obsidian-powertool create PATH [TEXT] [--tag TAG]... [--field FIELD=VALUE]...
 ```
 
 `SELECTION` is any of `--tag TAG`, `--where FIELD[=VALUE]`, `--folder DIR`,
@@ -476,10 +517,13 @@ obsidian-powertool set NOTE FIELD=VALUE
 | `--max-words N` | how many words of text `gather` prints; 1500 without it |
 | `--no-text` | `show` leaves the note's text out |
 | `--outline` | `show` lists the note's sections and how long each is |
+| `--tag TAG`, `--field FIELD=VALUE` | on `create`, a tag and a field of the new note's front matter |
 
 `NOTE` is a note's path, name or alias. When several notes share the name,
 give the path. `set NOTE FIELD=` removes the field. A field whose value spans
-several lines, such as a list written one item per line, is not changed. The
+several lines, such as a list written one item per line, is not changed.
+`TEXT` given as `-` is read from the input, which is how text of several
+lines is passed. The
 commands exit with `1` when they cannot answer: there is no vault, the note is
 not there, or the settings are not valid.
 
