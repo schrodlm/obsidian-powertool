@@ -298,6 +298,19 @@ def ask_linked(linked_root):
     return ask
 
 
+class TestUnwritten:
+    def test_unwritten_notes_are_listed_with_the_notes_that_link_them(self, ask_linked):
+        assert ask_linked("unwritten") == "paxos  linked from 2 notes: notes/Consensus.md, notes/RAFT.md"
+
+    def test_the_selection_narrows_the_notes_whose_links_count(self, ask_linked):
+        assert ask_linked("unwritten", "--folder", "journal") == "Every linked note is written."
+
+    def test_unwritten_notes_as_json_name_their_linking_notes(self, ask_linked):
+        assert json.loads(ask_linked("unwritten", "--json")) == [
+            {"name": "paxos", "linked_from": ["notes/Consensus.md", "notes/RAFT.md"]},
+        ]
+
+
 class TestNotesChanged:
     def test_changed_narrows_the_notes_to_those_changed_since_a_day(self, ask_linked):
         lines = ask_linked("notes", "--changed", "2026-11-15").splitlines()
