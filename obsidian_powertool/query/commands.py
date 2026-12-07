@@ -15,6 +15,7 @@ from obsidian_powertool.query.search import search
 from obsidian_powertool.query.selection import Condition, Selection, changed_since, newest_first
 from obsidian_powertool.query.settings import VAULT_VARIABLE, QuerySettings, locate_vault, vault_path
 from obsidian_powertool.query.summary import summarize
+from obsidian_powertool.query.tasks import tasks_in
 from obsidian_powertool.query.vault import Vault
 
 _EXAMPLES = """\
@@ -26,6 +27,7 @@ examples:
   obsidian-powertool notes --folder notes --where state=      (notes that do not set the field)
   obsidian-powertool notes --changed 7d --newest              (what was worked on this week)
   obsidian-powertool unwritten                                (what the notes point at and nobody wrote)
+  obsidian-powertool tasks --folder projects
   obsidian-powertool show "notes/RAFT.md" --no-text --outline
   obsidian-powertool show "RAFT#Leader election"
   obsidian-powertool set "notes/RAFT.md" state=solid
@@ -93,6 +95,12 @@ def _notes(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace)
 def _unwritten(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
     unwritten = vault.unwritten(_selection(arguments).of(vault))
     return rendering.as_json(rendering.unwritten_data(unwritten)) if arguments.json else rendering.unwritten_text(unwritten)
+
+
+def _tasks(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
+    only_open = not arguments.all
+    tasks = tasks_in(vault, _selection(arguments).of(vault), only_open)
+    return rendering.as_json(rendering.tasks_data(tasks)) if arguments.json else rendering.tasks_text(tasks, only_open)
 
 
 def _find(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
@@ -164,6 +172,8 @@ def add_commands(commands: argparse._SubParsersAction):
     command('unwritten', _unwritten, [selecting],
             'The notes that are linked but not written yet, the most linked first; the options choose the notes '
             'whose links are read', prints_notes=False)
+    tasks = command('tasks', _tasks, [selecting], 'The open tasks, `- [ ] text`, of the notes', prints_notes=False)
+    tasks.add_argument('--all', action='store_true', help='Also the tasks that are done or have another status')
     find = command('find', _find, [selecting], 'The notes relevant to a topic, best first, and the notes linked with them', prints_notes=True)
     find.add_argument('words', nargs='+', metavar='WORD', help='What the notes should be about')
     find.add_argument('--limit', type=_count, default=_DEFAULT_LIMIT, metavar='N',
