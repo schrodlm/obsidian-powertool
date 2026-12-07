@@ -267,6 +267,75 @@ class TestGather:
         assert gathered["left_out"] == []
 
 
+LINKED = {
+    ".obsidian/app.json": "{}",
+    "notes/RAFT.md": "See [[Paxos]] and [[Consensus]].\n\n## Next\n- [ ] Read the paper\n- [x] Draw the log\n",
+    "notes/Consensus.md": "See [[paxos]].\n",
+    "journal/today.md": "- [/] Review [[RAFT]]\n",
+}
+
+
+@pytest.fixture
+def linked_root(write_vault):
+    root = write_vault(LINKED)
+    changed = {
+        "notes/Consensus.md": datetime.datetime(2026, 11, 1, 9),
+        "notes/RAFT.md": datetime.datetime(2026, 12, 1, 9),
+        "journal/today.md": datetime.datetime(2026, 12, 5, 9),
+    }
+    for path, moment in changed.items():
+        os.utime(root / path, (moment.timestamp(), moment.timestamp()))
+    return root
+
+
+@pytest.fixture
+def ask_linked(linked_root):
+    """Return a function that runs one command line against a vault with links to an unwritten note, and tasks."""
+
+    def ask(*command: str) -> str:
+        return answer(program_parser().parse_args(list(command)), {}, linked_root)
+
+    return ask
+
+
+class TestNotesChanged:
+    def test_changed_narrows_the_notes_to_those_changed_since_a_day(self, ask_linked):
+        lines = ask_linked("notes", "--changed", "2026-11-15").splitlines()
+        assert [line.split("  ")[0] for line in lines] == ["journal/today.md", "notes/RAFT.md"]
+
+    def test_changed_takes_a_span_that_reaches_back_from_now(self, ask_linked, linked_root):
+        hour_ago = (datetime.datetime.now() - datetime.timedelta(hours=1)).timestamp()
+        month_ago = (datetime.datetime.now() - datetime.timedelta(days=30)).timestamp()
+        os.utime(linked_root / "notes" / "RAFT.md", (hour_ago, hour_ago))
+        os.utime(linked_root / "journal" / "today.md", (month_ago, month_ago))
+        assert [line.split("  ")[0] for line in ask_linked("notes", "--changed", "7d").splitlines()] == ["notes/RAFT.md"]
+
+    def test_notes_chosen_by_when_they_changed_end_with_the_day(self, ask_linked):
+        assert ask_linked("notes", "--changed", "2026-10-01", "--folder", "notes").splitlines() == [
+            "notes/Consensus.md  2 words  changed 2026-11-01",
+            "notes/RAFT.md  17 words  changed 2026-12-01",
+        ]
+
+    def test_newest_puts_the_most_recently_changed_note_first(self, ask_linked):
+        assert [line.split("  ")[0] for line in ask_linked("notes", "--newest").splitlines()] == [
+            "journal/today.md", "notes/RAFT.md", "notes/Consensus.md",
+        ]
+
+    def test_newest_orders_the_json_too(self, ask_linked):
+        notes = json.loads(ask_linked("notes", "--newest", "--folder", "notes", "--json"))
+        assert [(note["path"], note["changed"]) for note in notes] == [
+            ("notes/RAFT.md", "2026-12-01T09:00:00"), ("notes/Consensus.md", "2026-11-01T09:00:00"),
+        ]
+
+    def test_a_span_that_is_not_one_is_refused(self, ask_linked):
+        with pytest.raises(VaultError, match="Give a span of time"):
+            ask_linked("notes", "--changed", "lately")
+
+    def test_find_and_gather_take_the_same_choice(self, ask_linked):
+        assert ask_linked("find", "paxos", "--changed", "2026-11-15").splitlines()[0].startswith("notes/RAFT.md")
+        assert ask_linked("gather", "paxos", "--changed", "2026-11-15").splitlines()[0].startswith("=== notes/RAFT.md")
+
+
 class TestSet:
     def test_a_field_is_changed_in_the_note_and_the_change_is_printed(self, ask, root):
         assert ask("set", "raft", "state=shaky") == "notes/RAFT.md: state: solid -> shaky"
