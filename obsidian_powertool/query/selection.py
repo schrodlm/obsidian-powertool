@@ -1,5 +1,7 @@
-"""Choosing notes: by tag, by folder, and by what a front matter field says."""
+"""Choosing notes: by tag, by folder, by what a front matter field says, and by when they changed."""
 
+import datetime
+import re
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -37,12 +39,53 @@ class Condition:
         return any(value.lower() == self.value.lower() for value in values)
 
 
+_SPAN_RE = re.compile(r'(?P<count>\d+)(?P<unit>[hdw])')
+# Python versions differ in which other spellings of a date they read, so only this one is taken.
+_DAY_RE = re.compile(r'\d{4}-\d{2}-\d{2}')
+_SPAN_UNITS = {'h': datetime.timedelta(hours=1), 'd': datetime.timedelta(days=1), 'w': datetime.timedelta(weeks=1)}
+
+
+def changed_since(text: str, now: datetime.datetime) -> datetime.datetime:
+    """
+    The moment a typed span of time reaches back to, or the start of a typed day.
+
+    Examples, at noon of 2026-12-08: '24h' -> noon of 2026-12-07, '7d' -> noon of 2026-12-01, '2w' -> noon of
+    2026-11-24, '2026-12-01' -> midnight before 2026-12-01
+
+    Raises:
+        VaultError: when the text is neither.
+    """
+    typed = text.strip().lower()
+    refusal = VaultError(f"Give a span of time as '24h', '7d' or '2w', or a day as '2026-12-01': '{text}'")
+    span = _SPAN_RE.fullmatch(typed)
+    if span:
+        try:
+            return now - int(span.group('count')) * _SPAN_UNITS[span.group('unit')]
+        except OverflowError:
+            raise refusal from None
+    if not _DAY_RE.fullmatch(typed):
+        raise refusal
+    try:
+        return datetime.datetime.combine(datetime.date.fromisoformat(typed), datetime.time.min)
+    except ValueError:
+        raise refusal from None
+
+
+def newest_first(notes: list[VaultNote]) -> list[VaultNote]:
+    """The notes by when they changed, the latest first; notes changed at the same moment keep their order."""
+    return sorted(notes, key=lambda note: note.changed, reverse=True)
+
+
 @dataclass(frozen=True)
 class Selection:
-    """The notes a query is about: those in a folder that carry every tag and meet every condition."""
+    """
+    The notes a query is about: those in a folder that carry every tag, meet every condition and changed no earlier
+    than a moment.
+    """
     tags: tuple[str, ...] = ()
     conditions: tuple[Condition, ...] = ()
     folder: PurePosixPath | None = None
+    changed_since: datetime.datetime | None = None
 
     def of(self, vault: Vault) -> list[VaultNote]:
         """
@@ -61,4 +104,5 @@ class Selection:
             (self.folder is None or note.path.is_relative_to(self.folder))
             and all(note.has_tag(tag) for tag in self.tags)
             and all(condition.holds(note) for condition in self.conditions)
+            and (self.changed_since is None or note.changed >= self.changed_since)
         )

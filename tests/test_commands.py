@@ -1,6 +1,8 @@
 """What each query prints, as lines and as JSON, and what the one writing command changes."""
 
+import datetime
 import json
+import os
 
 import pytest
 
@@ -91,12 +93,14 @@ class TestNotes:
     def test_no_match_says_so(self, ask):
         assert ask("notes", "--tag", "nothing") == "No notes match."
 
-    def test_notes_as_json_carry_their_whole_front_matter(self, ask):
+    def test_notes_as_json_carry_their_whole_front_matter(self, ask, root):
+        changed = datetime.datetime(2026, 12, 1, 9, 30).timestamp()
+        os.utime(root / "notes" / "CAN.md", (changed, changed))
         notes = json.loads(ask("notes", "--tag", "embedded", "--json"))
         assert notes == [{
             "path": "notes/CAN.md", "name": "CAN", "tags": ["embedded"], "aliases": [],
             "front_matter": {"tags": ["embedded"], "state": "shaky", "draft": True}, "front_matter_error": None,
-            "words": 2, "placeholder": False, "draft": True,
+            "words": 2, "changed": "2026-12-01T09:30:00", "placeholder": False, "draft": True,
         }]
 
     def test_front_matter_json_cannot_hold_is_still_printed(self, ask, root):
