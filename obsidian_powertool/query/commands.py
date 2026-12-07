@@ -9,6 +9,7 @@ from pathlib import Path
 from obsidian_powertool.errors import ConfigError, VaultError
 from obsidian_powertool.fields import parse_assignment, set_field
 from obsidian_powertool.query import rendering
+from obsidian_powertool.query.gathering import gather
 from obsidian_powertool.query.search import search
 from obsidian_powertool.query.selection import Condition, Selection
 from obsidian_powertool.query.settings import VAULT_VARIABLE, QuerySettings, locate_vault, vault_path
@@ -19,6 +20,7 @@ _EXAMPLES = """\
 examples:
   obsidian-powertool summary
   obsidian-powertool find leader election --limit 5
+  obsidian-powertool gather leader election --max-words 800
   obsidian-powertool notes --tag embedded --where state=shaky
   obsidian-powertool notes --folder notes --where state=      (notes that do not set the field)
   obsidian-powertool show "notes/RAFT.md" --no-text --outline
@@ -35,6 +37,7 @@ every note is printed on one line:
 """
 
 _DEFAULT_LIMIT = 10
+_DEFAULT_GATHERED_WORDS = 1500
 
 
 def run(arguments: argparse.Namespace) -> int:
@@ -84,6 +87,13 @@ def _notes(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace)
 def _find(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
     result = search(vault, _selection(arguments).of(vault), ' '.join(arguments.words), arguments.limit)
     return rendering.as_json(rendering.search_data(result)) if arguments.json else rendering.search_text(result, settings.fields)
+
+
+def _gather(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
+    gathered = gather(vault, _selection(arguments).of(vault), ' '.join(arguments.words), arguments.max_words)
+    if arguments.json:
+        return rendering.as_json(rendering.gathered_data(gathered))
+    return rendering.gathered_text(gathered, settings.fields)
 
 
 def _show(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
@@ -138,6 +148,13 @@ def add_commands(commands: argparse._SubParsersAction):
     find.add_argument('words', nargs='+', metavar='WORD', help='What the notes should be about')
     find.add_argument('--limit', type=_count, default=_DEFAULT_LIMIT, metavar='N',
                       help=f'How many notes to show (default: {_DEFAULT_LIMIT})')
+    gathering = command('gather', _gather, [selecting],
+                        'What the notes say about a topic: the text of the best notes and sections, within a number of words',
+                        prints_notes=True)
+    gathering.add_argument('words', nargs='+', metavar='WORD', help='What the notes should be about')
+    gathering.add_argument('--max-words', type=_count, default=_DEFAULT_GATHERED_WORDS, metavar='N',
+                           help=f'How many words of text to gather (default: {_DEFAULT_GATHERED_WORDS}); the best '
+                                'match is printed even when it alone is longer')
     show = command('show', _show, [], 'One note: the notes it links to, the notes that link to it, and its text', prints_notes=True)
     show.add_argument('note', metavar='NOTE[#PART]',
                       help="The note's path, name or alias; with '#Heading' only that section of its text, with "
