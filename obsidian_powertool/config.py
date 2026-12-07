@@ -6,6 +6,10 @@ from obsidian_powertool.errors import ConfigError
 from obsidian_powertool.utils import nested_get
 from obsidian_powertool.mapping import Mapping
 
+# The config file a vault keeps in its root: found there without being named, by a publish run from the vault and by
+# every query.
+CONFIG_NAME = '.obsidian-powertool.yaml'
+
 # Default config location (next to the package)
 DEFAULT_CONFIG_PATH = Path(__file__).parent.parent.resolve() / "config.yaml"
 
