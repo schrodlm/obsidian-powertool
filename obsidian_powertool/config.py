@@ -10,6 +10,23 @@ from obsidian_powertool.mapping import Mapping
 DEFAULT_CONFIG_PATH = Path(__file__).parent.parent.resolve() / "config.yaml"
 
 
+def load_config_file(config_file: Path) -> dict:
+    """
+    What a config file says, section by section.
+
+    Raises:
+        ConfigError: when the file is not valid YAML, or holds anything but settings under their names.
+    """
+    try:
+        config = yaml.safe_load(config_file.read_text(encoding='utf-8'))
+    # PyYAML reports a value it cannot build, such as the date 2024-02-30, as a plain ValueError.
+    except (yaml.YAMLError, ValueError) as error:
+        raise ConfigError(f"{config_file} is not valid YAML: {error}") from error
+    if not isinstance(config, dict):
+        raise ConfigError(f"{config_file} is empty or not a valid YAML mapping")
+    return config
+
+
 class Config:
     def __init__(self, config_path: Path | None = None, **overrides):
         # Load YAML (optional — might not exist if everything is passed via CLI)
@@ -26,19 +43,10 @@ class Config:
         self._validate()
 
     def _load_yaml(self, config_path: Path) -> dict:
-        """Load configuration from YAML file."""
         if not config_path.exists():
             raise FileNotFoundError(f"Configuration file not found: {config_path}")
-
         self._config_dir = config_path.parent
-
-        with open(config_path, 'r', encoding='utf-8') as f:
-            config = yaml.safe_load(f)
-
-        if not isinstance(config, dict):
-            raise ConfigError("Config file is empty or not a valid YAML mapping")
-
-        return config
+        return load_config_file(config_path)
 
     def _parse(self):
         # --- Paths (required — from YAML or CLI) ---
