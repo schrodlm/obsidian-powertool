@@ -19,6 +19,8 @@ class Section:
     heading: str | None
     # 1 for '#', 2 for '##'; 0 for the text above the first heading.
     level: int
+    # Where in the note's body the section starts.
+    start: int
     # The heading's line and all below it that belongs to the section.
     text: str
     # Without the deeper sections: what the section says itself.
@@ -49,7 +51,7 @@ def sections_of(body: str) -> list[Section]:
     sections = []
     lead = body[:starts[0] if starts else len(body)]
     if lead.strip():
-        sections.append(Section(heading=None, level=0, text=lead, own_text=lead))
+        sections.append(Section(heading=None, level=0, start=0, text=lead, own_text=lead))
     for index, heading in enumerate(headings):
         own_end = starts[index + 1] if index + 1 < len(headings) else len(body)
         end = next(
@@ -59,6 +61,7 @@ def sections_of(body: str) -> list[Section]:
         sections.append(Section(
             heading=rendered_heading_text(heading.text).strip(),
             level=heading.level,
+            start=heading.span.start,
             text=body[heading.span.start:end],
             own_text=body[heading.span.start:own_end],
         ))
