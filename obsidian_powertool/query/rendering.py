@@ -7,6 +7,7 @@ from obsidian_powertool.query.search import Match, SearchResult
 from obsidian_powertool.query.sections import Section
 from obsidian_powertool.query.summary import UNSET, Group, Summary
 from obsidian_powertool.query.vault import ShownNote, VaultNote
+from obsidian_powertool.query.words import word_count
 
 _NO_MATCH = "No notes match."
 
@@ -147,7 +148,11 @@ def shown_note_text(shown: ShownNote, fields: tuple[str, ...]) -> str:
         lines.append(f"Links to notes not written yet: {', '.join(shown.links.unwritten)}")
     if shown.linked_from:
         lines.append(f"Linked from: {_paths(shown.linked_from)}")
+    if shown.outline is not None:
+        lines += ['Sections:', *_outline_lines(shown.outline)]
     if shown.text is not None:
+        if shown.part is not None:
+            lines += ['', f"{shown.part}, {_counted(word_count(shown.text), 'word')}:"]
         lines += ['', shown.text]
     return '\n'.join(lines)
 
@@ -157,13 +162,28 @@ def _section_data(section: Section) -> dict:
     return {'heading': section.heading, 'level': section.level, 'words': section.word_count}
 
 
+def _outline_lines(outline: tuple[Section, ...]) -> list[str]:
+    """Example: '  ## Leader election  24 words', indented by the heading's level."""
+    lines = []
+    for section in outline:
+        heading = '(above the first heading)' if section.heading is None else f"{'#' * section.level} {section.heading}"
+        lines.append(f"{'  ' * max(section.level, 1)}{heading}  {_counted(section.word_count, 'word')}")
+    return lines
+
+
 def shown_note_data(shown: ShownNote) -> dict:
     data = note_data(shown.note) | {
         'links_to': [str(target.path) for target in shown.links.notes],
         'unwritten': list(shown.links.unwritten),
         'linked_from': [str(source.path) for source in shown.linked_from],
     }
-    return data if shown.text is None else data | {'text': shown.text}
+    if shown.outline is not None:
+        data['sections'] = [_section_data(section) for section in shown.outline]
+    if shown.part is not None:
+        data['part'] = shown.part
+    if shown.text is not None:
+        data['text'] = shown.text
+    return data
 
 
 def change_text(note: VaultNote, field: str, before: str | None, after: str | None) -> str:

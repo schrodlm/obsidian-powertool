@@ -12,7 +12,8 @@ from obsidian_powertool import scanning
 from obsidian_powertool.errors import VaultError
 from obsidian_powertool.front_matter import read_front_matter
 from obsidian_powertool.publishing import is_draft, is_placeholder
-from obsidian_powertool.query.words import share, words_of
+from obsidian_powertool.query.sections import Section, part_named, sections_of
+from obsidian_powertool.query.words import share, word_count, words_of
 
 # 'https:', 'mailto:' and the like: what a Markdown link to something outside the vault starts with.
 _SCHEME_RE = re.compile(r'[A-Za-z][A-Za-z0-9+.-]*:')
@@ -70,11 +71,16 @@ class LinkedNotes:
 
 @dataclass(frozen=True)
 class ShownNote:
-    """One note with everything around it: where its links lead, which notes link to it, and its text when asked for."""
+    """One note with everything around it: where its links lead, which notes link to it, and what was asked of its text."""
     note: VaultNote
     links: LinkedNotes
     linked_from: tuple[VaultNote, ...]
+    # The whole note, or the one part asked for; None when no text was asked for.
     text: str | None
+    # What the part asked for is called in the note, its heading or '^id'; None when the whole note was asked for.
+    part: str | None
+    # The note's sections in order; None when no outline was asked for.
+    outline: tuple[Section, ...] | None
 
 
 class Vault:
@@ -143,8 +149,53 @@ class Vault:
         """The notes that link to this one."""
         return tuple(self._linking.get(note.path, ()))
 
-    def shown(self, note: VaultNote, with_text: bool) -> ShownNote:
-        return ShownNote(note, self.links_of(note), self.linking_to(note), self.text(note) if with_text else None)
+    def shown(self, note: VaultNote, with_text: bool, part: str | None, with_outline: bool) -> ShownNote:
+        """
+        The note with its links both ways. `part` narrows its text to the sections with that heading, or to the
+        block marked '^id'.
+
+        Raises:
+            VaultError: when the note has no such section or block.
+        """
+        found = None
+        if part is not None:
+            found = part_named(self.body(note), part)
+            if found is None:
+                raise VaultError(f"{note.path} has no part '{part}'. 'show --outline' lists its headings.")
+        text = None
+        if with_text:
+            text = self.text(note) if found is None else found.text
+        return ShownNote(
+            note=note,
+            links=self.links_of(note),
+            linked_from=self.linking_to(note),
+            text=text,
+            part=None if found is None else found.name,
+            outline=tuple(sections_of(self.body(note))) if with_outline else None,
+        )
+
+    def named_with_part(self, asked: str) -> tuple[VaultNote, str | None]:
+        """
+        The note a person means, and the part of it named after a '#', when there is one. A '#' belongs to the
+        note's name whenever a note is named so.
+
+        Examples: 'RAFT#Leader election' -> (RAFT, 'Leader election'); 'C# basics' -> (C# basics, None);
+            'C# basics#Types' -> (C# basics, 'Types')
+
+        Raises:
+            VaultError: as `named` raises it, for the note's name without any part.
+        """
+        try:
+            return self.named(asked), None
+        except VaultError as no_such_note:
+            error = no_such_note
+        cuts = [index for index, character in enumerate(asked) if character == '#']
+        for cut in reversed(cuts):
+            try:
+                return self.named(asked[:cut]), asked[cut + 1:] or None
+            except VaultError as no_such_note:
+                error = no_such_note
+        raise error
 
     def has_folder(self, folder: PurePosixPath) -> bool:
         """Whether any note lies in the folder, given as a path below the root."""
@@ -250,7 +301,7 @@ def _read_note(path: PurePosixPath, content: str) -> VaultNote:
         headings=tuple(heading.text for heading in scanned.headings),
         links=_unique(link.note for link in scanned.links if link.note and not scanning.names_a_file(link.note)),
         markdown_links=_unique(filter(None, (_vault_path(link.url) for link in scanned.markdown_links))),
-        word_count=len(scanned.body.split()),
+        word_count=word_count(scanned.body),
         is_draft=is_draft(front_matter),
         is_placeholder=is_placeholder(front_matter),
     )
