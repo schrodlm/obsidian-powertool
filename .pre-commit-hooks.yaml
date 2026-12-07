@@ -1,7 +1,7 @@
 - id: obsidian-validate
   name: Validate Obsidian notes
   description: Validates Obsidian markdown files (front matter, image refs, etc.)
-  entry: obsidian-md-converter --validate
+  entry: obsidian-powertool check
   language: python
   types: [markdown]
   pass_filenames: false

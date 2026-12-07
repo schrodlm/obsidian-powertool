@@ -169,5 +169,5 @@ class Config:
                 return v
         raise ConfigError(
             f"Missing required config: '{name}'. "
-            "Set in config.yaml or pass via CLI."
+            "Set it in the config file or pass it on the command line."
         )
