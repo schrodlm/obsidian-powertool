@@ -1,1 +1,1 @@
-from .base import FrontMatter
+from .base import FrontMatter, read_front_matter

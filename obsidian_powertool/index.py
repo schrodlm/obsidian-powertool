@@ -5,7 +5,7 @@ from pathlib import Path
 
 from obsidian_powertool.config import Config
 from obsidian_powertool.errors import ConversionError
-from obsidian_powertool.front_matter import FrontMatter
+from obsidian_powertool.front_matter import read_front_matter
 from obsidian_powertool.headings import HeadingAnchors
 from obsidian_powertool.images import local_image_name
 from obsidian_powertool.mapping import Mapping, most_specific_folder
@@ -109,13 +109,6 @@ class NoteIndex:
 
     def notes_in(self, mapping: Mapping) -> list[IndexedNote]:
         return [note for note in self.notes if note.mapping == mapping]
-
-
-def read_front_matter(content: str) -> FrontMatter:
-    """A note's front matter as its page is written: tabs in the YAML are replaced by spaces."""
-    fm = FrontMatter(content)
-    fm.fix_tabs()
-    return fm
 
 
 def build_index(config: Config, processor: Processor) -> NoteIndex:

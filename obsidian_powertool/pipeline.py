@@ -4,7 +4,8 @@ from pathlib import Path
 
 from obsidian_powertool.checks import checks_for, fix, validate
 from obsidian_powertool.config import Config
-from obsidian_powertool.index import IndexedNote, NoteIndex, build_index, read_front_matter
+from obsidian_powertool.front_matter import read_front_matter
+from obsidian_powertool.index import IndexedNote, NoteIndex, build_index
 from obsidian_powertool.links import NoteLinks
 from obsidian_powertool.mapping import Mapping
 from obsidian_powertool.problems import Problem
