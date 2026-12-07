@@ -2,13 +2,11 @@
 
 import os
 import re
-import shutil
-import tempfile
 from pathlib import Path
 
 import yaml
 
-from obsidian_powertool import scanning
+from obsidian_powertool import note_files, scanning
 from obsidian_powertool.errors import VaultError
 from obsidian_powertool.front_matter import FrontMatter, yaml_text
 
@@ -50,7 +48,7 @@ def set_field(note_file: Path, field: str, value: str | None) -> str | None:
             # Moving a new file into place needs no right to write the note itself, so that right is asked for here.
             if not os.access(note_file, os.W_OK):
                 raise VaultError(f"Cannot write {note_file.name}: the note is read-only.")
-            _replace(note_file, changed)
+            note_files.replace(note_file, changed)
     except UnicodeDecodeError as error:
         raise VaultError(f"Cannot change {note_file.name}: it is not UTF-8 text.") from error
     except ValueError as error:
@@ -153,16 +151,3 @@ def _is_field_name(text: str) -> bool:
     # PyYAML fails in more ways than YAMLError on text that looks like a date, a number or a tag.
     except Exception:
         return False
-
-
-def _replace(note_file: Path, content: str):
-    """Write the note beside itself and move it into place, so a failure halfway leaves the note as it was."""
-    handle, temporary = tempfile.mkstemp(dir=note_file.parent, prefix=f".{note_file.name}.")
-    try:
-        with os.fdopen(handle, 'wb') as file:
-            file.write(content.encode('utf-8'))
-        shutil.copymode(note_file, temporary)
-        os.replace(temporary, note_file)
-    except BaseException:
-        Path(temporary).unlink(missing_ok=True)
-        raise
