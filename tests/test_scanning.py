@@ -41,6 +41,23 @@ class TestCode:
         note = scan("Before [[A]].\n```\nafter [[B]]\n")
         assert [link.note for link in note.links] == ["A"]
 
+    def test_a_longer_fence_holds_shorter_ones(self):
+        note = scan("````\n```\n[[Inside]]\n```\n````\n[[After]]\n")
+        assert [link.note for link in note.links] == ["After"]
+        assert len(note.code) == 1
+
+    def test_a_fence_is_closed_only_by_its_own_character(self):
+        note = scan("```\n~~~\n[[Inside]]\n```\n[[After]]\n")
+        assert [link.note for link in note.links] == ["After"]
+
+    def test_a_fence_that_names_a_language_closes_nothing(self):
+        note = scan("```\n```python\n[[Inside]]\n```\n[[After]]\n")
+        assert [link.note for link in note.links] == ["After"]
+
+    def test_a_longer_fence_closes_a_shorter_one(self):
+        note = scan("```\n[[Inside]]\n`````\n[[After]]\n")
+        assert [link.note for link in note.links] == ["After"]
+
     def test_indented_lines_are_not_code(self):
         note = scan("1. Step\n    2. [[splay|splayujeme]] the node\n")
         assert [link.note for link in note.links] == ["splay"]
