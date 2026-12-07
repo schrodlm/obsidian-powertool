@@ -9,13 +9,13 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from pathlib import Path
 
-from obsidian_md_converter.config import Config
-from obsidian_md_converter.front_matter import FrontMatter
-from obsidian_md_converter.index import IndexedNote, NoteIndex
-from obsidian_md_converter.mapping import Mapping
-from obsidian_md_converter.problems import Problem, Severity
-from obsidian_md_converter.processors import Processor
-from obsidian_md_converter.scanning import WikiLink
+from obsidian_powertool.config import Config
+from obsidian_powertool.front_matter import FrontMatter
+from obsidian_powertool.index import IndexedNote, NoteIndex
+from obsidian_powertool.mapping import Mapping
+from obsidian_powertool.problems import Problem, Severity
+from obsidian_powertool.processors import Processor
+from obsidian_powertool.scanning import WikiLink
 
 
 class Check(ABC):

@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from obsidian_md_converter.checks import InvalidFrontMatter, MissingFolder, MissingHeading, MissingImage
-from obsidian_md_converter.cli import report
-from obsidian_md_converter.paths import ObsidianPath
-from obsidian_md_converter.problems import Problem
+from obsidian_powertool.checks import InvalidFrontMatter, MissingFolder, MissingHeading, MissingImage
+from obsidian_powertool.cli import report
+from obsidian_powertool.paths import ObsidianPath
+from obsidian_powertool.problems import Problem
 
 VAULT = Path("/vault")
 

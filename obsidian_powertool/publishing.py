@@ -1,6 +1,6 @@
 """Which notes are published."""
 
-from obsidian_md_converter.front_matter import FrontMatter
+from obsidian_powertool.front_matter import FrontMatter
 
 
 def is_published(content: str) -> bool:

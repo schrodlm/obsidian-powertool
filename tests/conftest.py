@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from obsidian_md_converter.pipeline import run as run_conversion
-from obsidian_md_converter.config import Config
+from obsidian_powertool.pipeline import run as run_conversion
+from obsidian_powertool.config import Config
 
 VAULTS = Path(__file__).parent / "vaults"
 

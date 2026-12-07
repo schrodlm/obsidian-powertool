@@ -3,18 +3,18 @@
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from obsidian_md_converter.config import Config
-from obsidian_md_converter.errors import ConversionError
-from obsidian_md_converter.front_matter import FrontMatter
-from obsidian_md_converter.headings import HeadingAnchors
-from obsidian_md_converter.images import local_image_name
-from obsidian_md_converter.mapping import Mapping, most_specific_folder
-from obsidian_md_converter.naming import slugify
-from obsidian_md_converter.paths import ObsidianPath
-from obsidian_md_converter.processors import Processor
-from obsidian_md_converter.publishing import is_published
-from obsidian_md_converter import scanning
-from obsidian_md_converter.scanning import Embed, MarkdownImage, WikiLink
+from obsidian_powertool.config import Config
+from obsidian_powertool.errors import ConversionError
+from obsidian_powertool.front_matter import FrontMatter
+from obsidian_powertool.headings import HeadingAnchors
+from obsidian_powertool.images import local_image_name
+from obsidian_powertool.mapping import Mapping, most_specific_folder
+from obsidian_powertool.naming import slugify
+from obsidian_powertool.paths import ObsidianPath
+from obsidian_powertool.processors import Processor
+from obsidian_powertool.publishing import is_published
+from obsidian_powertool import scanning
+from obsidian_powertool.scanning import Embed, MarkdownImage, WikiLink
 
 
 @dataclass(frozen=True)

@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from obsidian_md_converter.paths import ObsidianPath, OutputPath
-from obsidian_md_converter.errors import ConfigError
-from obsidian_md_converter.naming import slugify_text
+from obsidian_powertool.paths import ObsidianPath, OutputPath
+from obsidian_powertool.errors import ConfigError
+from obsidian_powertool.naming import slugify_text
 
 
 def most_specific_folder(source_file: Path, folders) -> ObsidianPath | None:

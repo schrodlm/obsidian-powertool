@@ -1,5 +1,5 @@
-from obsidian_md_converter.config import Config
-from obsidian_md_converter.errors import ConfigError
+from obsidian_powertool.config import Config
+from obsidian_powertool.errors import ConfigError
 
 from .base import Processor
 from .jekyll import JekyllProcessor

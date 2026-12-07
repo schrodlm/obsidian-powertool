@@ -2,8 +2,8 @@
 
 import pytest
 
-from obsidian_md_converter.naming import slugify
-from obsidian_md_converter.paths import ObsidianPath
+from obsidian_powertool.naming import slugify
+from obsidian_powertool.paths import ObsidianPath
 
 
 class TestFixtureVaults:
@@ -72,7 +72,7 @@ class TestStaging:
     """Pages are written beside the site and replace its folders only once all of them are written."""
 
     def test_a_failure_while_writing_leaves_the_site_as_it_was(self, convert, monkeypatch, tmp_path):
-        from obsidian_md_converter import pipeline
+        from obsidian_powertool import pipeline
         write_page = pipeline.write_page
 
         def fail_on_second_page(note, *args):

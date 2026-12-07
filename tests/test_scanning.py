@@ -1,6 +1,6 @@
 import pytest
 
-from obsidian_md_converter.scanning import scan, scan_body, split_front_matter
+from obsidian_powertool.scanning import scan, scan_body, split_front_matter
 
 
 class TestFrontMatter:

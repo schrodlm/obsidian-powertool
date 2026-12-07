@@ -4,10 +4,10 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from obsidian_md_converter.headings import HeadingAnchors
-from obsidian_md_converter.index import IndexedNote, NoteIndex
-from obsidian_md_converter.processors.base import LinkTarget, PageLink, Processor
-from obsidian_md_converter.scanning import WikiLink
+from obsidian_powertool.headings import HeadingAnchors
+from obsidian_powertool.index import IndexedNote, NoteIndex
+from obsidian_powertool.processors.base import LinkTarget, PageLink, Processor
+from obsidian_powertool.scanning import WikiLink
 
 
 @dataclass

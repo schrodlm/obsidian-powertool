@@ -1,6 +1,6 @@
 import pytest
 
-from obsidian_md_converter.paths import ObsidianPath, OutputPath
+from obsidian_powertool.paths import ObsidianPath, OutputPath
 
 
 @pytest.fixture(autouse=True)

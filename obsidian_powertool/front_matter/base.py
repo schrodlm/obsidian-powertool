@@ -2,7 +2,7 @@ import json
 
 import yaml
 
-from obsidian_md_converter import scanning
+from obsidian_powertool import scanning
 
 
 def yaml_fields(fields: dict[str, str]) -> str:

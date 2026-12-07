@@ -10,7 +10,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'obsidian-md-converter=obsidian_md_converter.cli:main',
+            'obsidian-md-converter=obsidian_powertool.cli:main',
         ],
     },
     python_requires='>=3.10',

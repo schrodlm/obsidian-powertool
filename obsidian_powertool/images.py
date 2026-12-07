@@ -6,9 +6,9 @@ An image missing from the vault is written as its alt text, so the page keeps wh
 import urllib.parse
 from pathlib import Path
 
-from obsidian_md_converter.paths import ObsidianPath, OutputPath
-from obsidian_md_converter.processors.base import PageImage, Processor
-from obsidian_md_converter.scanning import Embed, MarkdownImage
+from obsidian_powertool.paths import ObsidianPath, OutputPath
+from obsidian_powertool.processors.base import PageImage, Processor
+from obsidian_powertool.scanning import Embed, MarkdownImage
 
 
 def rewrite_embed(embed: Embed, src_dir: ObsidianPath, dest_dir: OutputPath, copy_dir: Path,
