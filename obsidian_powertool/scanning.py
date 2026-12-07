@@ -1,4 +1,4 @@
-"""Reading a note: find the structures the converter acts on, each with its place in the text."""
+"""Reading a note: find the structures the tool acts on, each with its place in the text."""
 
 import re
 from pathlib import Path
@@ -19,6 +19,8 @@ _EMBEDDED_FILE_TYPES = {
     '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.svg', '.webp', '.avif',
     '.mp3', '.wav', '.m4a', '.ogg', '.3gp', '.flac', '.webm', '.mp4', '.ogv', '.mov', '.mkv', '.pdf',
 }
+# An inline tag, #topic or #area/topic, at the start of a line or after a space.
+_TAG_RE = re.compile(r'(?:(?<=\s)|^)#(?P<name>[\w/-]+)', re.MULTILINE)
 # An Obsidian comment, %%hidden%%, which may span lines.
 _COMMENT_RE = re.compile(r'%%.*?%%', re.DOTALL)
 # An Obsidian highlight, ==text==, on one line, its text neither starting nor ending with a space.
@@ -102,6 +104,13 @@ class HighlightMark:
 
 
 @dataclass(frozen=True)
+class Tag:
+    """An inline tag, `#topic`; `name` is the tag without its `#`."""
+    span: Span
+    name: str
+
+
+@dataclass(frozen=True)
 class ScannedNote:
     """A note split into its front matter and body, with the body's structures in the order they appear.
 
@@ -119,6 +128,7 @@ class ScannedNote:
     comments: list[Comment]
     highlight_marks: list[HighlightMark]
     dataview_blocks: list[DataviewBlock]
+    tags: list[Tag]
 
     @property
     def replaceable(self) -> list[WikiLink | Embed | MarkdownImage | Comment | HighlightMark | DataviewBlock]:
@@ -130,16 +140,24 @@ class ScannedNote:
 
 def split_front_matter(content: str) -> tuple[str | None, str]:
     """The raw YAML between the opening and closing `---` at the very top of a note, and the body below it."""
-    if not content.startswith('---'):
-        return None, content
-    match = _FRONT_MATTER_RE.match(content)
+    match = _front_matter_match(content)
     if not match:
         return None, content
     return match.group('raw'), content[match.end():]
 
 
+def front_matter_span(content: str) -> tuple[int, int] | None:
+    """Where the raw YAML of a note's front matter starts and ends in its content, or None when it has none."""
+    match = _front_matter_match(content)
+    return match.span('raw') if match else None
+
+
+def _front_matter_match(content: str) -> re.Match | None:
+    return _FRONT_MATTER_RE.match(content) if content.startswith('---') else None
+
+
 def scan(content: str) -> ScannedNote:
-    """Read a note once and record every structure the converter acts on."""
+    """Read a note once and record every structure the tool acts on."""
     front_matter, body = split_front_matter(content)
     body_line = content[:len(content) - len(body)].count('\n') + 1
     return scan_body(body, front_matter=front_matter, body_line=body_line)
@@ -200,6 +218,12 @@ def scan_body(body: str, front_matter: str | None = None, body_line: int = 1) ->
         if not any(_inside(start, [*hidden, *rewritten]) for start, _ in marks):
             highlight_marks += [HighlightMark(locate(start, end)) for start, end in marks]
 
+    tags = [
+        Tag(locate(match.start(), match.end()), match.group('name').rstrip('/'))
+        for match in _TAG_RE.finditer(body)
+        if _is_tag_name(match.group('name')) and not _inside(match.start(), [*hidden, *rewritten])
+    ]
+
     return ScannedNote(
         front_matter=front_matter,
         body=body,
@@ -213,6 +237,7 @@ def scan_body(body: str, front_matter: str | None = None, body_line: int = 1) ->
         comments=comments,
         highlight_marks=highlight_marks,
         dataview_blocks=dataview_blocks,
+        tags=tags,
     )
 
 
@@ -270,15 +295,29 @@ def _wikilink(span: Span, inner: str) -> WikiLink:
     return WikiLink(span, inner, note.strip(), heading, display)
 
 
+def names_a_file(target: str) -> bool:
+    """
+    Whether a link or embed target names a file rather than a note: it ends in one of the file types Obsidian embeds.
+
+    Examples: 'a.png' -> True, 'Other note' -> False, 'Version 2.0 notes' -> False
+    """
+    return Path(target).suffix.lower() in _EMBEDDED_FILE_TYPES
+
+
 def _embeds_a_note(inner: str) -> bool:
     """
-    Whether an embed shows a note rather than a file: its target, before any heading, isn't one of the file types
-    Obsidian embeds.
+    Whether an embed shows a note rather than a file, judged by its target before any heading.
 
-    Examples: 'Other note' -> True, 'Version 2.0 notes' -> True, 'a.png|200' -> False
+    Examples: 'Other note' -> True, 'a.png|200' -> False
     """
-    target = inner.split('|')[0].split('#')[0].strip()
-    return Path(target).suffix.lower() not in _EMBEDDED_FILE_TYPES
+    return not names_a_file(inner.split('|')[0].split('#')[0].strip())
+
+
+def _is_tag_name(name: str) -> bool:
+    """Obsidian needs a tag to hold something other than digits: '#y1984' and '#1984_' are tags, '#1984' is not."""
+    holds_a_word_character = any(character.isalnum() or character == '_' for character in name)
+    only_digits = all(character.isdigit() or character == '/' for character in name)
+    return holds_a_word_character and not only_digits and '//' not in name
 
 
 def _embed(span: Span, inner: str) -> Embed:
