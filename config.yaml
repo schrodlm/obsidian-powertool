@@ -35,6 +35,12 @@ processor:
   # Jekyll only: set to "pretty" when the site's _config.yml does: addresses end in "/" instead of ".html"
   # permalink: "pretty"
 
+# For the commands that ask the vault (summary, notes, find, show) and for set, read from .obsidian-powertool.yaml in the vault's root
+# query:
+#   about: "About me"      # a note printed in the summary
+#   fields: ["state"]      # front matter fields shown beside every note and counted in the summary
+#   exclude: ["templates"] # folders and notes that these commands leave out
+
 # Runtime defaults (can be overridden via CLI flags)
 runtime:
   validate_only: false
