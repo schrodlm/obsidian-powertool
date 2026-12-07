@@ -36,11 +36,12 @@ def replace(note_file: Path, was: str, content: str):
     # Moving a new file into place needs no right to write the note itself, so that right is asked for here.
     if not os.access(note_file, os.W_OK):
         raise VaultError(f"Cannot write {note_file.name}: the note is read-only.")
+    data = _encoded(note_file, content)
     try:
         handle, temporary = tempfile.mkstemp(dir=note_file.parent, prefix=f".{note_file.name}.")
         try:
             with os.fdopen(handle, 'wb') as file:
-                file.write(content.encode('utf-8'))
+                file.write(data)
                 file.flush()
                 os.fsync(file.fileno())
             shutil.copymode(note_file, temporary)
@@ -53,3 +54,11 @@ def replace(note_file: Path, was: str, content: str):
             raise
     except OSError as error:
         raise VaultError(f"Cannot write {note_file.name}: {error}") from error
+
+
+def _encoded(note_file: Path, content: str) -> bytes:
+    try:
+        return content.encode('utf-8')
+    # Text given on a command line in another encoding arrives as characters UTF-8 cannot write.
+    except UnicodeEncodeError as error:
+        raise VaultError(f"Cannot write {note_file.name}: the text given is not valid Unicode.") from error
