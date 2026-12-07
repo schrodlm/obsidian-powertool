@@ -1,4 +1,4 @@
-"""The queries as commands of the program, and `set`, the one command that changes a note."""
+"""The queries as commands of the program, and the two commands that write: `set` and `append`."""
 
 import argparse
 import datetime
@@ -10,6 +10,7 @@ from pathlib import Path
 from obsidian_powertool.errors import ConfigError, VaultError
 from obsidian_powertool.fields import parse_assignment, set_field
 from obsidian_powertool.query import rendering
+from obsidian_powertool.query.adding import add_text
 from obsidian_powertool.query.gathering import gather
 from obsidian_powertool.query.search import search
 from obsidian_powertool.query.selection import Condition, Selection, changed_since, newest_first
@@ -31,6 +32,7 @@ examples:
   obsidian-powertool show "notes/RAFT.md" --no-text --outline
   obsidian-powertool show "RAFT#Leader election"
   obsidian-powertool set "notes/RAFT.md" state=solid
+  obsidian-powertool append "RAFT#Log" "Entries are never rewritten."
 """
 
 _NOTE_LINE = """
@@ -44,6 +46,7 @@ every note is printed on one line:
 
 _DEFAULT_LIMIT = 10
 _DEFAULT_GATHERED_WORDS = 1500
+_FROM_INPUT = '-'
 
 
 def run(arguments: argparse.Namespace) -> int:
@@ -130,6 +133,27 @@ def _set(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -
     return rendering.change_text(note, field, before, value)
 
 
+def _append(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
+    note, heading = vault.named_with_part(arguments.note)
+    added = add_text(vault.root / note.path, heading, _text_given(arguments.text))
+    return rendering.as_json(rendering.added_data(note, added)) if arguments.json else rendering.added_text(note, added)
+
+
+def _text_given(text: str) -> str:
+    """
+    The text an argument gives, or the text on the input when the argument is '-'.
+
+    Raises:
+        VaultError: when the input holds no text, as after a command before the pipe that failed.
+    """
+    if text != _FROM_INPUT:
+        return text
+    from_input = sys.stdin.read()
+    if not from_input.strip():
+        raise VaultError("The input held no text.")
+    return from_input
+
+
 def _selection(arguments: argparse.Namespace) -> Selection:
     return Selection(
         tags=tuple(arguments.tag),
@@ -141,7 +165,7 @@ def _selection(arguments: argparse.Namespace) -> Selection:
 
 
 def add_commands(commands: argparse._SubParsersAction):
-    """Add the queries, and `set`, to the program's commands."""
+    """Add the queries and the commands that write to the program's commands."""
     # Given to every command, so the options that say which vault and which form the answer takes work on all of them.
     everywhere = argparse.ArgumentParser(add_help=False)
     everywhere.add_argument('--vault', metavar='DIR',
@@ -196,6 +220,14 @@ def add_commands(commands: argparse._SubParsersAction):
     change = command('set', _set, [], "Change what one front matter field of a note says; nothing else in the note changes", prints_notes=False)
     change.add_argument('note', metavar='NOTE', help="The note's path, name or alias")
     change.add_argument('field', metavar='FIELD=VALUE', help="The field and its new text; 'FIELD=' removes the field")
+    append = command('append', _append, [],
+                     'Add text at the end of a note, or of one of its sections; nothing that is there changes',
+                     prints_notes=False)
+    append.add_argument('note', metavar='NOTE[#HEADING]',
+                        help="The note's path, name or alias; with '#Heading' the text goes to the end of what that "
+                             "section says itself, above its deeper sections")
+    append.add_argument('text', metavar='TEXT',
+                        help="The text to add; '-' reads it from the input, and a text that starts with '-' goes after '--'")
 
 
 def _count(text: str) -> int:
