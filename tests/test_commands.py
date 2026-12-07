@@ -336,6 +336,11 @@ class TestNotesChanged:
         assert ask_linked("gather", "paxos", "--changed", "2026-11-15").splitlines()[0].startswith("=== notes/RAFT.md")
 
 
+class TestNotesOrphans:
+    def test_orphans_narrows_the_notes_to_those_no_other_note_links_to(self, ask_linked):
+        assert ask_linked("notes", "--orphans") == "journal/today.md  4 words"
+
+
 class TestSet:
     def test_a_field_is_changed_in_the_note_and_the_change_is_printed(self, ask, root):
         assert ask("set", "raft", "state=shaky") == "notes/RAFT.md: state: solid -> shaky"
