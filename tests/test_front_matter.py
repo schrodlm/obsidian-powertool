@@ -1,6 +1,6 @@
 import yaml
 
-from obsidian_powertool.front_matter import FrontMatter
+from obsidian_powertool.front_matter import FrontMatter, read_front_matter, yaml_text
 from obsidian_powertool.front_matter.base import yaml_fields
 from obsidian_powertool.processors import JekyllProcessor
 
@@ -111,3 +111,23 @@ class TestJekyllDefaults:
         fm = FrontMatter('Body\n')
         fm.add({"title": "2PC"} | self.WITHOUT_LAYOUT.front_matter_defaults())
         assert fm.serialize() == '---\ntitle: "2PC"\n---\n\nBody\n'
+
+
+class TestYamlText:
+    def test_a_text_yaml_reads_as_itself_is_written_plainly(self):
+        assert yaml_text("solid") == "solid"
+        assert yaml_text("in progress") == "in progress"
+        assert yaml_text("problém") == "problém"
+
+    def test_a_text_yaml_would_read_as_something_else_is_quoted(self):
+        for value in ["true", "42", "2024-12-20", "a: b", "[a]", "# note", " padded ", "two\nlines", "", "~"]:
+            written = yaml_text(value)
+            assert written != value
+            assert yaml.safe_load(f"field: {written}") == {"field": value}
+
+
+class TestReadFrontMatter:
+    def test_tabs_in_the_yaml_are_read_as_spaces(self):
+        front_matter = read_front_matter("---\ntags:\n\t- a\n---\nText")
+        assert front_matter.yaml_error is None
+        assert front_matter.metadata == {"tags": ["a"]}
