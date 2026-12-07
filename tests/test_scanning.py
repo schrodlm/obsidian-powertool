@@ -1,6 +1,6 @@
 import pytest
 
-from obsidian_powertool.scanning import scan, scan_body, split_front_matter
+from obsidian_powertool.scanning import names_a_file, scan, scan_body, split_front_matter
 
 
 class TestFrontMatter:
@@ -148,3 +148,51 @@ class TestHeadings:
 
     def test_tag_is_not_a_heading(self):
         assert scan("#tag\n").headings == []
+
+
+class TestTags:
+    def test_a_tag_starts_a_line_or_follows_a_space(self):
+        note = scan("#first word #second\n\t#third\n")
+        assert [tag.name for tag in note.tags] == ["first", "second", "third"]
+
+    def test_a_tag_holds_letters_digits_underscores_hyphens_and_slashes(self):
+        note = scan("#čeština #y1984 #to-read #snake_case #area/topic\n")
+        assert [tag.name for tag in note.tags] == ["čeština", "y1984", "to-read", "snake_case", "area/topic"]
+
+    def test_a_tag_ends_at_the_first_character_it_cannot_hold(self):
+        note = scan("See #bus, then #area/topic/.\n")
+        assert [tag.name for tag in note.tags] == ["bus", "area/topic"]
+
+    def test_digits_alone_are_not_a_tag(self):
+        assert scan("Issue #1984 and #12/34 and #-\n").tags == []
+
+    def test_digits_with_anything_else_are_a_tag(self):
+        assert [tag.name for tag in scan("#1984_ #12-34 #y1984\n").tags] == ["1984_", "12-34", "y1984"]
+
+    def test_an_empty_level_of_nesting_is_not_a_tag(self):
+        assert scan("#a//b\n").tags == []
+
+    def test_a_hash_inside_a_word_or_an_address_is_not_a_tag(self):
+        assert scan("C#sharp, a#b and https://example.org/#top\n").tags == []
+
+    def test_a_heading_is_not_a_tag_but_may_hold_one(self):
+        note = scan("# Heading #inside\n##nospace\n")
+        assert [tag.name for tag in note.tags] == ["inside"]
+
+    def test_nothing_inside_code_a_comment_or_a_link_is_a_tag(self):
+        note = scan("`#code` %% #hidden %% [[note| #shown]] [text](url #frag) ![[a.png| #alt]]\n```\n#fenced\n```\n")
+        assert note.tags == []
+
+    def test_a_tag_knows_where_it_is(self):
+        tag = scan("---\ntitle: x\n---\nSee #bus.\n").tags[0]
+        assert (tag.span.line, tag.span.column) == (4, 5)
+
+
+class TestNamesAFile:
+    @pytest.mark.parametrize("target", ["a.png", "paper.PDF", "folder/clip.mp4"])
+    def test_a_target_ending_in_an_embedded_file_type_names_a_file(self, target):
+        assert names_a_file(target)
+
+    @pytest.mark.parametrize("target", ["Other note", "Version 2.0 notes", "notes/RAFT.md", "setup.py"])
+    def test_any_other_target_names_a_note(self, target):
+        assert not names_a_file(target)
