@@ -5,7 +5,7 @@ from pathlib import Path
 from dataclasses import dataclass
 
 _FRONT_MATTER_RE = re.compile(r'^---\s*\n(?P<raw>.*?)\n---\s*\n', re.DOTALL)
-_FENCE_RE = re.compile(r'^[ \t]*(```|~~~)(?P<info>.*)')
+_FENCE_RE = re.compile(r'^[ \t]*(?P<marks>`{3,}|~{3,})(?P<info>.*)')
 # The languages of a fenced Dataview query.
 _DATAVIEW_LANGUAGES = {'dataview', 'dataviewjs'}
 _HEADING_RE = re.compile(r'^#{1,6}[ \t]+(?P<text>.*?)[ \t]*#*[ \t]*$')
@@ -247,21 +247,22 @@ def _scan_lines(body: str, locate: "_Locator") -> tuple[list[CodeRegion], list[H
     """Fenced code blocks, the Dataview queries among them, and headings: the structures that occupy whole lines."""
     fenced, headings, dataview_blocks = [], [], []
     fence_start = None
+    fence_marks = ''
     fence_language = ''
     offset = 0
     for line in body.splitlines(keepends=True):
         text = line.rstrip('\r\n')
         fence = _FENCE_RE.match(text)
-        if fence:
-            if fence_start is None:
-                fence_start = offset
-                fence_language = fence.group('info').strip().split(' ')[0].lower()
-            else:
-                span = locate(fence_start, offset + len(text))
-                fenced.append(CodeRegion(span))
-                if fence_language in _DATAVIEW_LANGUAGES:
-                    dataview_blocks.append(DataviewBlock(span))
-                fence_start = None
+        if fence and fence_start is None:
+            fence_start = offset
+            fence_marks = fence.group('marks')
+            fence_language = fence.group('info').strip().split(' ')[0].lower()
+        elif fence and _closes(fence, fence_marks):
+            span = locate(fence_start, offset + len(text))
+            fenced.append(CodeRegion(span))
+            if fence_language in _DATAVIEW_LANGUAGES:
+                dataview_blocks.append(DataviewBlock(span))
+            fence_start = None
         elif fence_start is None:
             heading = _HEADING_RE.match(text)
             if heading:
@@ -275,6 +276,15 @@ def _scan_lines(body: str, locate: "_Locator") -> tuple[list[CodeRegion], list[H
         if fence_language in _DATAVIEW_LANGUAGES:
             dataview_blocks.append(DataviewBlock(span))
     return fenced, headings, dataview_blocks
+
+
+def _closes(fence: re.Match, opening_marks: str) -> bool:
+    """
+    Whether a fence line ends the code that `opening_marks` opened: it is made of the same character, is at least as
+    long, and names no language. Any other fence line is part of the code, which is how four backticks hold three.
+    """
+    marks = fence.group('marks')
+    return marks[0] == opening_marks[0] and len(marks) >= len(opening_marks) and not fence.group('info').strip()
 
 
 def _wikilink(span: Span, inner: str) -> WikiLink:
