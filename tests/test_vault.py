@@ -83,6 +83,18 @@ class TestNote:
     def test_an_alias_keeps_its_hash_and_slashes(self, read_vault):
         assert read_vault({"a.md": "---\naliases: ['#1 protocol', a/b]\n---\nBody"}).notes[0].aliases == ("#1 protocol", "a/b")
 
+    def test_a_note_knows_when_its_file_last_changed(self, write_vault):
+        root = write_vault({"a.md": "x"})
+        os.utime(root / "a.md", (0, datetime.datetime(2026, 12, 1, 9, 30).timestamp()))
+        assert Vault.read(root, ()).notes[0].changed == datetime.datetime(2026, 12, 1, 9, 30)
+
+    def test_a_note_whose_file_time_no_calendar_holds_is_unreadable(self, write_vault):
+        root = write_vault({"a.md": "x", "b.md": "x"})
+        os.utime(root / "a.md", (0, 10 ** 12))
+        vault = Vault.read(root, ())
+        assert paths(vault.notes) == ["b.md"]
+        assert list(vault.unreadable) == [PurePosixPath("a.md")]
+
     def test_words_count_the_text_below_the_front_matter(self, read_vault):
         assert read_vault({"a.md": "---\nstate: shaky\n---\nThree short words\n"}).notes[0].word_count == 3
 

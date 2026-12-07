@@ -1,11 +1,14 @@
-"""Choosing notes by tag, by folder and by what a front matter field says."""
+"""Choosing notes by tag, by folder, by what a front matter field says, and by when they changed."""
 
+import datetime
+import os
 from pathlib import PurePosixPath
 
 import pytest
 
 from obsidian_powertool.errors import VaultError
-from obsidian_powertool.query.selection import Condition, Selection
+from obsidian_powertool.query.selection import Condition, Selection, changed_since, newest_first
+from obsidian_powertool.query.vault import Vault
 
 NOTES = {
     "notes/CAN.md": "---\ntags: [embedded]\nstate: Shaky\n---\nx",
@@ -71,3 +74,45 @@ class TestSelection:
     def test_a_folder_without_notes_is_refused_rather_than_read_as_no_match(self, read_vault):
         with pytest.raises(VaultError, match="no notes in a folder 'nots'"):
             Selection(folder=PurePosixPath("nots")).of(read_vault(NOTES))
+
+    def test_a_moment_selects_the_notes_changed_at_it_or_later(self, write_vault):
+        root = write_vault({"old.md": "x", "new.md": "x"})
+        os.utime(root / "old.md", (0, datetime.datetime(2026, 12, 1, 9).timestamp()))
+        os.utime(root / "new.md", (0, datetime.datetime(2026, 12, 7, 9).timestamp()))
+        vault = Vault.read(root, ())
+        assert names(Selection(changed_since=datetime.datetime(2026, 12, 7, 9)), vault) == ["new"]
+        assert names(Selection(changed_since=datetime.datetime(2026, 12, 1)), vault) == ["new", "old"]
+
+
+class TestChangedSince:
+    NOW = datetime.datetime(2026, 12, 8, 12)
+
+    def test_a_span_of_hours_days_or_weeks_reaches_back_from_now(self):
+        assert changed_since("24h", self.NOW) == datetime.datetime(2026, 12, 7, 12)
+        assert changed_since("7d", self.NOW) == datetime.datetime(2026, 12, 1, 12)
+        assert changed_since(" 2W ", self.NOW) == datetime.datetime(2026, 11, 24, 12)
+
+    def test_a_day_is_its_start(self):
+        assert changed_since("2026-12-01", self.NOW) == datetime.datetime(2026, 12, 1)
+
+    def test_anything_else_is_refused(self):
+        for text in ("yesterday", "7", "d", "7 days", ""):
+            with pytest.raises(VaultError, match="Give a span of time as '24h', '7d' or '2w'"):
+                changed_since(text, self.NOW)
+
+    def test_a_day_with_a_time_or_in_another_spelling_is_refused(self):
+        for text in ("2026-12-01T10:00", "2026-12-01T10:00:00+01:00", "20261201", "2026-W49", "2026-13-01"):
+            with pytest.raises(VaultError, match="Give a span of time"):
+                changed_since(text, self.NOW)
+
+    def test_a_span_reaching_before_any_calendar_is_refused(self):
+        with pytest.raises(VaultError, match="Give a span of time"):
+            changed_since("99999999999d", self.NOW)
+
+
+class TestNewestFirst:
+    def test_the_note_changed_last_comes_first_and_equal_moments_keep_their_order(self, write_vault):
+        root = write_vault({"a.md": "x", "b.md": "x", "c.md": "x"})
+        for name, day in (("a.md", 1), ("b.md", 7), ("c.md", 1)):
+            os.utime(root / name, (0, datetime.datetime(2026, 12, day).timestamp()))
+        assert [note.name for note in newest_first(Vault.read(root, ()).notes)] == ["b", "a", "c"]
