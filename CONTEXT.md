@@ -3,7 +3,8 @@
 Publishes chosen folders of an Obsidian vault to a static site: it turns
 Obsidian's own syntax into what the site understands, and checks the notes
 before anything is published. It also answers queries about the vault, for an
-AI agent that works with the vault's owner.
+AI agent that works with the vault's owner, and lets that agent add to the
+vault without taking anything away.
 
 ## Language
 
@@ -130,7 +131,8 @@ _Avoid_: target, converter, renderer, exporter
 **Query**:
 One question asked of the vault, such as which notes are about a topic. It
 reads every note of the vault, published or not, and writes nothing. Changing
-a field of a note is a command of its own, not a query.
+a field, adding text to a note and creating a note are commands of their own,
+not queries.
 _Avoid_: search (for a query in general), lookup, command
 
 **Field**:
