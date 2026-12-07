@@ -69,6 +69,42 @@ def replace(note_file: Path, was: str, content: str):
         raise VaultError(f"Cannot write {note_file.name}: {error}") from error
 
 
+def create(note_file: Path, content: str):
+    """
+    Write a note where no file is, with the folders above it. Nothing that is there is ever written over, and a
+    note that cannot be written whole is not left behind, nor are the folders made for it.
+
+    Raises:
+        VaultError: when a file is there already, or the note cannot be written.
+    """
+    data = _encoded(note_file, content)
+    new_folders = [folder for folder in (note_file.parent, *note_file.parent.parents) if not folder.exists()]
+    try:
+        note_file.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        _remove_empty(new_folders)
+        raise VaultError(f"Cannot create the folder of {note_file.name}: {error}") from error
+    try:
+        # 'x' fails when anything is at the path, so the check and the creation are one step.
+        file = open(note_file, 'xb')
+    except FileExistsError as error:
+        _remove_empty(new_folders)
+        raise VaultError(f"Cannot create {note_file.name}: a note is there already.") from error
+    except OSError as error:
+        _remove_empty(new_folders)
+        raise VaultError(f"Cannot create {note_file.name}: {error}") from error
+    try:
+        # Closing the file writes what is still buffered, so a failure may come only then.
+        with file:
+            file.write(data)
+    except BaseException as error:
+        note_file.unlink(missing_ok=True)
+        _remove_empty(new_folders)
+        if isinstance(error, OSError):
+            raise VaultError(f"Cannot write {note_file.name}: {error}") from error
+        raise
+
+
 @contextlib.contextmanager
 def _alone_in(folder: Path):
     """Keep every other command of this tool from replacing a note of the folder until the block is left."""
@@ -81,6 +117,13 @@ def _alone_in(folder: Path):
         yield
     finally:
         os.close(descriptor)
+
+
+def _remove_empty(folders: list[Path]):
+    """Remove the folders, deepest first, that were made for a note that was then not written."""
+    for folder in folders:
+        with contextlib.suppress(OSError):
+            folder.rmdir()
 
 
 def _encoded(note_file: Path, content: str) -> bytes:
