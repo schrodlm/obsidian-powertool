@@ -1,11 +1,13 @@
 """The vault as a query sees it: which notes it reads, what it knows of each, and where their links lead."""
 
+import datetime
+import os
 from pathlib import PurePosixPath
 
 import pytest
 
 from obsidian_powertool.errors import VaultError
-from obsidian_powertool.query.vault import LinkedNotes
+from obsidian_powertool.query.vault import LinkedNotes, Vault
 
 
 def paths(notes) -> list[str]:

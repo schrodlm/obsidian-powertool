@@ -42,6 +42,8 @@ class VaultNote:
     word_count: int
     is_draft: bool
     is_placeholder: bool
+    # When the note's file last changed, in local time. A fresh checkout of a vault gives every note the same moment.
+    changed: datetime.datetime
 
     @property
     def name(self) -> str:
@@ -67,6 +69,13 @@ class LinkedNotes:
     """Where one note's links lead: the notes they resolve to, and the names of the notes not written yet."""
     notes: tuple[VaultNote, ...]
     unwritten: tuple[str, ...]
+
+
+class UnwrittenNote:
+    """A note that links name and nobody has written yet."""
+    # As the first of the notes linking it writes it, without a folder: 'Paxos'.
+    name: str
+    linked_from: tuple[VaultNote, ...]
 
 
 @dataclass(frozen=True)
@@ -126,12 +135,15 @@ class Vault:
                 if not file_name.lower().endswith('.md'):
                     other_files.add(file_name.lower())
                     continue
+                note_file = Path(folder) / file_name
                 try:
-                    content = _read_text(Path(folder) / file_name)
-                except (OSError, UnicodeDecodeError) as error:
+                    content = _read_text(note_file)
+                    changed = datetime.datetime.fromtimestamp(note_file.stat().st_mtime)
+                # A time stamp no calendar holds makes `fromtimestamp` raise one of the last two.
+                except (OSError, UnicodeDecodeError, ValueError, OverflowError) as error:
                     unreadable[path] = str(error)
                     continue
-                notes.append(_read_note(path, content))
+                notes.append(_read_note(path, content, changed))
         return cls(root, notes, unreadable, other_files)
 
     def text(self, note: VaultNote) -> str:
@@ -288,7 +300,7 @@ class Vault:
         return ' Did you mean: ' + ', '.join(str(note.path) for _, note in nearest[:_SUGGESTIONS]) + '?'
 
 
-def _read_note(path: PurePosixPath, content: str) -> VaultNote:
+def _read_note(path: PurePosixPath, content: str, changed: datetime.datetime) -> VaultNote:
     scanned = scanning.scan(content)
     front_matter = read_front_matter(content)
     fields = front_matter.metadata
@@ -304,6 +316,7 @@ def _read_note(path: PurePosixPath, content: str) -> VaultNote:
         word_count=word_count(scanned.body),
         is_draft=is_draft(front_matter),
         is_placeholder=is_placeholder(front_matter),
+        changed=changed,
     )
 
 
