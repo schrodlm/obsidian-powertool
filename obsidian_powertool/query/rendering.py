@@ -7,7 +7,7 @@ from obsidian_powertool.query.gathering import Contribution, Gathered
 from obsidian_powertool.query.search import Match, SearchResult
 from obsidian_powertool.query.sections import Section
 from obsidian_powertool.query.summary import UNSET, Group, Summary
-from obsidian_powertool.query.vault import ShownNote, VaultNote
+from obsidian_powertool.query.vault import ShownNote, UnwrittenNote, VaultNote
 from obsidian_powertool.query.words import word_count
 
 _NO_MATCH = "No notes match."
@@ -62,6 +62,19 @@ def notes_text(notes: list[VaultNote], fields: tuple[str, ...], with_changed: bo
     if not with_changed:
         return '\n'.join(note_line(note, fields) for note in notes)
     return '\n'.join(f"{note_line(note, fields)}  changed {note.changed.date().isoformat()}" for note in notes)
+
+
+def unwritten_text(unwritten: list[UnwrittenNote]) -> str:
+    """Example: 'Paxos  linked from 2 notes: notes/Consensus.md, notes/RAFT.md'"""
+    if not unwritten:
+        return "Every linked note is written."
+    return '\n'.join(
+        f"{note.name}  linked from {_counted(len(note.linked_from), 'note')}: {_paths(note.linked_from)}" for note in unwritten
+    )
+
+
+def unwritten_data(unwritten: list[UnwrittenNote]) -> list[dict]:
+    return [{'name': note.name, 'linked_from': [str(source.path) for source in note.linked_from]} for note in unwritten]
 
 
 def summary_text(summary: Summary) -> str:
