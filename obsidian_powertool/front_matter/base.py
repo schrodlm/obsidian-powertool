@@ -50,6 +50,10 @@ class FrontMatter:
         except yaml.YAMLError as e:
             self._yaml_error = self._describe_yaml_error(e)
             return
+        # PyYAML reports a value it cannot build, such as the date 2024-02-30, as a plain ValueError.
+        except ValueError as e:
+            self._yaml_error = str(e)
+            return
         if parsed is None:
             return
         if not isinstance(parsed, dict):
