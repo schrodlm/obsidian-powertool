@@ -37,6 +37,10 @@ class TestSectionsOf:
     def test_a_link_in_a_heading_is_shown_by_its_text(self):
         assert headings("## Like [[Maekawa's algorithm|Maekawa]]\n") == [(2, "Like Maekawa")]
 
+    def test_a_section_knows_where_in_the_body_it_starts(self):
+        body = "Lead.\n\n# A\none\n## B\ntwo\n"
+        assert [body[section.start:].splitlines()[0] for section in sections_of(body)] == ["Lead.", "# A", "## B"]
+
 
 class TestSectionsNamed:
     def test_a_section_is_named_by_its_heading_in_any_case(self):
