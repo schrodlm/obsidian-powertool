@@ -8,7 +8,7 @@ from obsidian_powertool.headings import heading_key, rendered_heading_text
 from obsidian_powertool.query.words import word_count
 
 _BLOCK_ID_RE = re.compile(r'(?:^|[ \t])\^(?P<id>[A-Za-z0-9-]+)[ \t]*$')
-_LIST_ITEM_RE = re.compile(r'[ \t]*(?:[-*+]|\d+[.)])[ \t]')
+_LIST_ITEM_RE = re.compile(scanning.LIST_MARKER)
 _BLOCK_MARK = '^'
 
 

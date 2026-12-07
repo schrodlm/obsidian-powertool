@@ -9,6 +9,8 @@ _FENCE_RE = re.compile(r'^[ \t]*(```|~~~)(?P<info>.*)')
 # The languages of a fenced Dataview query.
 _DATAVIEW_LANGUAGES = {'dataview', 'dataviewjs'}
 _HEADING_RE = re.compile(r'^#{1,6}[ \t]+(?P<text>.*?)[ \t]*#*[ \t]*$')
+# What opens a list item, with the indentation before it: '- ', '* ', '+ ', '1. ' or '1) '.
+LIST_MARKER = r'[ \t]*(?:[-*+]|\d+[.)])[ \t]+'
 # Inline code may wrap lines but, like a paragraph, never crosses a blank line.
 _INLINE_CODE_RE = re.compile(r'(?P<ticks>`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)(?P=ticks)(?!`)', re.DOTALL)
 _WIKILINK_RE = re.compile(r'(?P<bang>!?)\[\[(?P<inner>[^\]\[]+)\]\]')
