@@ -124,3 +124,10 @@ class FrontMatter:
         if not self._has_front_matter:
             return self._body
         return f"---\n{self._raw_front_matter}\n---\n{self._body}"
+
+
+def read_front_matter(content: str) -> FrontMatter:
+    """A note's front matter as its page is written: tabs in the YAML are replaced by spaces."""
+    fm = FrontMatter(content)
+    fm.fix_tabs()
+    return fm

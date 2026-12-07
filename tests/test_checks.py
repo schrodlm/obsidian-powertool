@@ -10,9 +10,8 @@ from obsidian_powertool.checks import (
 )
 from obsidian_powertool.processors import JekyllProcessor
 from obsidian_powertool.headings import HeadingAnchors
-from obsidian_powertool.index import (
-    ImageReference, IndexedFrontMatter, IndexedNote, MappingFolders, NoteIndex, Page, read_front_matter,
-)
+from obsidian_powertool.front_matter import read_front_matter
+from obsidian_powertool.index import ImageReference, IndexedFrontMatter, IndexedNote, MappingFolders, NoteIndex, Page
 from obsidian_powertool.mapping import Mapping
 from obsidian_powertool.naming import slugify_text
 from obsidian_powertool.paths import ObsidianPath, OutputPath
