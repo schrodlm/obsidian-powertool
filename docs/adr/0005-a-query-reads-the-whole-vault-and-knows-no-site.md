@@ -1,6 +1,7 @@
 # 5. A query reads the whole vault and knows no site
 
-Status: accepted (2026-12-07), amended the same day with how words are weighed
+Status: accepted (2026-12-07), amended the same day with how words are weighed; the commands that write are
+now those of [ADR 0006](0006-writing-adds-and-never-replaces.md)
 
 ## Context
 
