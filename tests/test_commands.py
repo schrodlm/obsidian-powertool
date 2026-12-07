@@ -1,6 +1,7 @@
-"""What each query prints, as lines and as JSON, and what the one writing command changes."""
+"""What each query prints, as lines and as JSON, and what the commands that write change."""
 
 import datetime
+import io
 import json
 import os
 
@@ -152,12 +153,16 @@ SECTIONED = {
 
 
 @pytest.fixture
-def ask_sectioned(write_vault):
+def sectioned_root(write_vault):
+    return write_vault(SECTIONED)
+
+
+@pytest.fixture
+def ask_sectioned(sectioned_root):
     """Return a function that runs one command line against a vault whose RAFT note has sections."""
-    root = write_vault(SECTIONED)
 
     def ask(*command: str) -> str:
-        return answer(program_parser().parse_args(list(command)), {}, root)
+        return answer(program_parser().parse_args(list(command)), {}, sectioned_root)
 
     return ask
 
@@ -401,6 +406,46 @@ class TestSet:
     def test_a_field_without_a_value_sign_is_refused(self, ask):
         with pytest.raises(VaultError, match="Give the field and its value as 'state=solid'"):
             ask("set", "raft", "state")
+
+
+class TestAppend:
+    def test_text_is_added_at_the_end_of_the_note_and_where_it_went_is_printed(self, ask_sectioned, sectioned_root):
+        assert ask_sectioned("append", "raft", "Entries are never rewritten.") == (
+            "notes/RAFT.md: added 4 words at its end, from line 15"
+        )
+        assert (sectioned_root / "notes" / "RAFT.md").read_text(encoding="utf-8") == (
+            SECTIONED["notes/RAFT.md"] + "\nEntries are never rewritten.\n"
+        )
+
+    def test_a_heading_after_the_notes_name_takes_the_text_under_it(self, ask_sectioned, sectioned_root):
+        assert ask_sectioned("append", "RAFT#leader election", "A term has one leader.") == (
+            "notes/RAFT.md: added 5 words under 'Leader election', from line 9"
+        )
+        assert "Random timeouts decide. ^timeouts\n\nA term has one leader.\n\n### Votes" in (
+            (sectioned_root / "notes" / "RAFT.md").read_text(encoding="utf-8")
+        )
+
+    def test_a_dash_takes_the_text_from_the_input(self, ask_sectioned, sectioned_root, monkeypatch):
+        monkeypatch.setattr("sys.stdin", io.StringIO("One line.\nAnother.\n"))
+        assert ask_sectioned("append", "Consensus", "-") == "notes/Consensus.md: added 3 words at its end, from line 3"
+        assert (sectioned_root / "notes" / "Consensus.md").read_text(encoding="utf-8").endswith("\n\nOne line.\nAnother.\n")
+
+    def test_what_was_added_as_json_names_the_note_the_heading_and_the_line(self, ask_sectioned):
+        assert json.loads(ask_sectioned("append", "RAFT#Log", "More.", "--json")) == {
+            "path": "notes/RAFT.md", "heading": "Log", "line": 15, "words": 1,
+        }
+
+    def test_an_input_without_text_is_refused(self, ask_sectioned, monkeypatch):
+        monkeypatch.setattr("sys.stdin", io.StringIO("\n"))
+        with pytest.raises(VaultError, match="The input held no text."):
+            ask_sectioned("append", "Consensus", "-")
+
+    def test_what_was_added_at_the_end_has_no_heading_in_the_json(self, ask_sectioned):
+        assert json.loads(ask_sectioned("append", "Consensus", "More.", "--json"))["heading"] is None
+
+    def test_text_that_cannot_be_added_is_refused_by_the_notes_name(self, ask_sectioned):
+        with pytest.raises(VaultError, match=r"Cannot add to RAFT.md: it has no heading 'Snapshots'\."):
+            ask_sectioned("append", "RAFT#Snapshots", "x")
 
 
 class TestWhichVault:
