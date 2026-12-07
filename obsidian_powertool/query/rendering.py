@@ -7,6 +7,7 @@ from obsidian_powertool.query.gathering import Contribution, Gathered
 from obsidian_powertool.query.search import Match, SearchResult
 from obsidian_powertool.query.sections import Section
 from obsidian_powertool.query.summary import UNSET, Group, Summary
+from obsidian_powertool.query.tasks import NoteTask
 from obsidian_powertool.query.vault import ShownNote, UnwrittenNote, VaultNote
 from obsidian_powertool.query.words import word_count
 
@@ -75,6 +76,32 @@ def unwritten_text(unwritten: list[UnwrittenNote]) -> str:
 
 def unwritten_data(unwritten: list[UnwrittenNote]) -> list[dict]:
     return [{'name': note.name, 'linked_from': [str(source.path) for source in note.linked_from]} for note in unwritten]
+
+
+def tasks_text(tasks: list[NoteTask], only_open: bool) -> str:
+    """Example: "projects/Printer.md:12  [ ] Order the belt  (under 'Next')" """
+    if not tasks:
+        return "No open tasks." if only_open else "No tasks."
+    lines = []
+    for found in tasks:
+        task = found.task
+        under = '' if task.heading is None else f"  (under '{task.heading}')"
+        lines.append(f"{found.note.path}:{task.line}  [{task.status}] {task.text}{under}")
+    return '\n'.join(lines)
+
+
+def tasks_data(tasks: list[NoteTask]) -> list[dict]:
+    return [
+        {
+            'path': str(found.note.path),
+            'line': found.task.line,
+            'status': found.task.status,
+            'open': found.task.is_open,
+            'text': found.task.text,
+            'heading': found.task.heading,
+        }
+        for found in tasks
+    ]
 
 
 def summary_text(summary: Summary) -> str:
