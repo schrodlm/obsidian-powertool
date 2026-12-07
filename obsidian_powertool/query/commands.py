@@ -25,6 +25,7 @@ examples:
   obsidian-powertool notes --tag embedded --where state=shaky
   obsidian-powertool notes --folder notes --where state=      (notes that do not set the field)
   obsidian-powertool notes --changed 7d --newest              (what was worked on this week)
+  obsidian-powertool unwritten                                (what the notes point at and nobody wrote)
   obsidian-powertool show "notes/RAFT.md" --no-text --outline
   obsidian-powertool show "RAFT#Leader election"
   obsidian-powertool set "notes/RAFT.md" state=solid
@@ -87,6 +88,11 @@ def _notes(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace)
     if arguments.json:
         return rendering.as_json([rendering.note_data(note) for note in notes])
     return rendering.notes_text(notes, settings.fields, with_changed=arguments.newest or arguments.changed is not None)
+
+
+def _unwritten(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
+    unwritten = vault.unwritten(_selection(arguments).of(vault))
+    return rendering.as_json(rendering.unwritten_data(unwritten)) if arguments.json else rendering.unwritten_text(unwritten)
 
 
 def _find(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
@@ -155,6 +161,9 @@ def add_commands(commands: argparse._SubParsersAction):
     command('summary', _summary, [], 'What the vault holds: its notes counted by folder and by tag', prints_notes=False)
     notes = command('notes', _notes, [selecting], 'The notes of the vault, or those a tag, a folder, a field or a time chooses', prints_notes=True)
     notes.add_argument('--newest', action='store_true', help='The most recently changed note first')
+    command('unwritten', _unwritten, [selecting],
+            'The notes that are linked but not written yet, the most linked first; the options choose the notes '
+            'whose links are read', prints_notes=False)
     find = command('find', _find, [selecting], 'The notes relevant to a topic, best first, and the notes linked with them', prints_notes=True)
     find.add_argument('words', nargs='+', metavar='WORD', help='What the notes should be about')
     find.add_argument('--limit', type=_count, default=_DEFAULT_LIMIT, metavar='N',

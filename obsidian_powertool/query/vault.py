@@ -71,6 +71,7 @@ class LinkedNotes:
     unwritten: tuple[str, ...]
 
 
+@dataclass(frozen=True)
 class UnwrittenNote:
     """A note that links name and nobody has written yet."""
     # As the first of the notes linking it writes it, without a folder: 'Paxos'.
@@ -160,6 +161,21 @@ class Vault:
     def linking_to(self, note: VaultNote) -> tuple[VaultNote, ...]:
         """The notes that link to this one."""
         return tuple(self._linking.get(note.path, ()))
+
+    def unwritten(self, notes: list[VaultNote]) -> list[UnwrittenNote]:
+        """The notes that `notes` link to and nobody has written, the most linked first."""
+        names: dict[str, str] = {}
+        linked_from: dict[str, list[VaultNote]] = {}
+        for note in notes:
+            for link in self.links_of(note).unwritten:
+                # Links that give a folder or the '.md' mean the same note as the bare name.
+                name = _without_extension(posixpath.basename(link))
+                names.setdefault(name.lower(), name)
+                sources = linked_from.setdefault(name.lower(), [])
+                if note not in sources:
+                    sources.append(note)
+        found = [UnwrittenNote(name=names[key], linked_from=tuple(linked_from[key])) for key in names]
+        return sorted(found, key=lambda note: (-len(note.linked_from), note.name.lower()))
 
     def shown(self, note: VaultNote, with_text: bool, part: str | None, with_outline: bool) -> ShownNote:
         """
