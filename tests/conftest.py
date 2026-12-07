@@ -1,4 +1,5 @@
-"""The `convert` fixture: write a few notes into a fresh vault, run the real conversion, and read what the site received."""
+"""The fixtures that build a vault from a few notes: `convert` runs the real conversion and reads what the site
+received, `write_vault` only writes the notes, and `read_vault` reads them as a query does."""
 
 import shutil
 from dataclasses import dataclass
@@ -9,6 +10,7 @@ import yaml
 
 from obsidian_powertool.pipeline import run as run_conversion
 from obsidian_powertool.config import Config
+from obsidian_powertool.query.vault import Vault
 
 VAULTS = Path(__file__).parent / "vaults"
 
@@ -51,7 +53,7 @@ def convert(tmp_path):
 
     Optional knobs, for the tests that need them:
         vault: a fixture vault from tests/vaults/ to start from
-        validate: run in --validate mode
+        validate: run as `check` does
         force: create missing output folders (--force)
         fix: resolve tabs in front matter in the vault's notes (--fix)
         mappings: vault folder -> site folder; only these folders are created, and only when a note is in them.
@@ -108,3 +110,26 @@ def convert(tmp_path):
         )
 
     return run
+
+
+@pytest.fixture
+def write_vault(tmp_path):
+    """Return a function that writes `files` (vault path -> content) into a vault and returns the vault's root."""
+
+    def write(files: dict[str, str | bytes]) -> Path:
+        root = tmp_path / "vault"
+        root.mkdir(exist_ok=True)
+        write_files(root, files)
+        return root
+
+    return write
+
+
+@pytest.fixture
+def read_vault(write_vault):
+    """Return a function that writes `notes` into a vault and reads it as a query does."""
+
+    def read(notes: dict[str, str | bytes], excluded: tuple = ()) -> Vault:
+        return Vault.read(write_vault(notes), excluded)
+
+    return read
