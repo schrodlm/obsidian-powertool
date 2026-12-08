@@ -14,6 +14,10 @@ from obsidian_powertool.query.vault import ShownNote, UnwrittenNote, VaultNote
 from obsidian_powertool.query.words import word_count
 
 _NO_MATCH = "No notes match."
+_NO_MATCH_FOR_TOPIC = (
+    _NO_MATCH + " The search compares words, not meanings: say the topic in other words, or in the language the "
+    "notes are written in."
+)
 
 
 def as_json(data) -> str:
@@ -145,7 +149,7 @@ def summary_data(summary: Summary) -> dict:
 
 def search_text(result: SearchResult, fields: tuple[str, ...]) -> str:
     if not result.matches:
-        return _NO_MATCH
+        return _NO_MATCH_FOR_TOPIC
     lines = []
     for match in result.matches:
         lines.append(f"{note_line(match.note, fields)}  found in: {', '.join(match.found_in)}")
@@ -172,7 +176,7 @@ def _where_lines(match: Match) -> list[str]:
 
 def gathered_text(gathered: Gathered, fields: tuple[str, ...]) -> str:
     if not gathered.contributions:
-        return _NO_MATCH
+        return _NO_MATCH_FOR_TOPIC
     entries = []
     for contribution in gathered.contributions:
         entries.append(f"=== {note_line(contribution.note, fields)}  {_which_text(contribution)}\n\n{contribution.text.strip()}")
