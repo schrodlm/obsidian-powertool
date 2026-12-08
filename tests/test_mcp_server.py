@@ -201,6 +201,15 @@ class TestCalls:
         assert "Raft elects a leader." in every and "one process the others follow" in every
         assert "one process the others follow" in few and "Raft elects a leader." not in few
 
+    def test_a_gathering_takes_the_topic_in_other_wordings(self, server):
+        assert "Raft elects a leader." in text_of(called(server, "gather", {"topic": "viewstamped", "also": ["leader"]}))
+
+    def test_a_search_takes_the_topic_in_other_wordings(self, server):
+        assert "found in:" in text_of(called(server, "find", {"topic": "viewstamped", "also": ["leader"]}))
+
+    def test_wordings_not_given_as_a_list_are_an_error_the_agent_reads(self, server):
+        assert "also" in refusal_of(called(server, "gather", {"topic": "viewstamped", "also": "leader"}))
+
     def test_a_section_is_shown_by_the_notes_name_and_its_heading(self, server):
         shown = text_of(called(server, "show", {"note": "RAFT#Log"}))
         assert "Entries are ordered." in shown

@@ -109,3 +109,15 @@ class TestGather:
         vault = read_vault({"raft.md": "A protocol."})
         gathered = gather(vault, vault.notes, "paxos", 100)
         assert gathered.contributions == [] and gathered.left_out == []
+
+    def test_a_note_in_another_language_is_gathered_by_the_topic_in_its_own_words(self, read_vault):
+        vault = read_vault({"volba.md": "Volba koordinatora: proces s nejvyssim id.\n", "election.md": "Leader election by votes.\n"})
+        assert contributions(gather(vault, vault.notes, "leader election", 100)) == [("election", None)]
+        # Typed as one topic, each note holds half of its words or less and may be left out as beside it.
+        gathered = gather(vault, vault.notes, "leader election", 100, ["volba koordinatora"])
+        assert sorted(contributions(gathered)) == [("election", None), ("volba", None)]
+
+    def test_a_wording_a_note_holds_in_part_does_not_leave_out_the_note_another_wording_finds_whole(self, read_vault):
+        vault = read_vault({"Elections.md": "Volby rozhoduje vetsina.\n", "Raft.md": "Raft elections.\n"})
+        gathered = gather(vault, vault.notes, "volby", 100, ["raft elections"])
+        assert sorted(contributions(gathered)) == [("Elections", None), ("Raft", None)]
