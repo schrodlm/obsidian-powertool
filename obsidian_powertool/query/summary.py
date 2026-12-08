@@ -1,9 +1,10 @@
-"""The summary: what a vault holds, counted by folder, by tag and by what the chosen fields say."""
+"""The summary: what a vault holds, counted by folder, by tag, by language and by what the chosen fields say."""
 
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from obsidian_powertool.query.languages import language_of
 from obsidian_powertool.query.settings import QuerySettings
 from obsidian_powertool.query.vault import Vault, VaultNote
 
@@ -12,6 +13,8 @@ UNSET = '(unset)'
 # The place in a count of the notes directly in the vault's root, and of the notes without a tag.
 _ROOT = '(root)'
 _UNTAGGED = '(no tag)'
+# A language told for a smaller share of the notes than this is more likely a misread note.
+_LEAST_SHARE_OF_A_LANGUAGE = 0.05
 
 
 @dataclass(frozen=True)
@@ -38,6 +41,9 @@ class Summary:
     drafts: int
     # None when the vault's settings name no about note.
     about: About | None
+    # The languages the notes are written in -> how many notes, the most used first. Notes too short to tell are
+    # not counted.
+    languages: dict[str, int]
     folders: list[Group]
     tags: list[Group]
     invalid_front_matter: list[PurePosixPath]
@@ -73,11 +79,22 @@ def summarize(vault: Vault, settings: QuerySettings) -> Summary:
         placeholders=sum(note.is_placeholder for note in vault.notes),
         drafts=sum(note.is_draft for note in vault.notes),
         about=about,
+        languages=_languages(vault),
         folders=_largest_first(_group(name, notes, settings.fields) for name, notes in by_folder.items()),
         tags=_largest_first(_group(tag_names[key], notes, settings.fields) for key, notes in by_tag.items()),
         invalid_front_matter=[note.path for note in vault.notes if note.front_matter_error is not None],
         unreadable=sorted(vault.unreadable),
     )
+
+
+def _languages(vault: Vault) -> dict[str, int]:
+    told: Counter[str] = Counter()
+    for note in vault.notes:
+        language = language_of(vault.body(note))
+        if language is not None:
+            told[language] += 1
+    fewest = _LEAST_SHARE_OF_A_LANGUAGE * sum(told.values())
+    return {language: notes for language, notes in told.most_common() if notes >= fewest}
 
 
 def _with_parents(tags: tuple[str, ...]) -> tuple[str, ...]:

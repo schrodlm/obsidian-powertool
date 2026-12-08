@@ -111,6 +111,8 @@ def summary_text(summary: Summary) -> str:
     kinds = [_counted(summary.placeholders, 'placeholder'), _counted(summary.drafts, 'draft')]
     lines = [f"Vault {summary.root.name} at {summary.root}: {_counted(whole.notes, 'note')} ({', '.join(kinds)})"]
     lines += [f"{field}: {_counts(values)}" for field, values in whole.fields.items()]
+    if summary.languages:
+        lines.append(f"written in: {_counts(summary.languages)}")
     if summary.about is not None:
         lines += ['', f"About, from {summary.about.path}:", summary.about.text]
     lines += ['', 'Folders', *_group_lines(summary.folders)]
@@ -132,6 +134,7 @@ def summary_data(summary: Summary) -> dict:
         'placeholders': summary.placeholders,
         'drafts': summary.drafts,
         'fields': summary.whole.fields,
+        'languages': summary.languages,
         'about': None if summary.about is None else {'path': str(summary.about.path), 'text': summary.about.text},
         'folders': [_group_data(group) for group in summary.folders],
         'tags': [_group_data(group) for group in summary.tags],
