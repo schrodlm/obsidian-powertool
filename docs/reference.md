@@ -45,8 +45,8 @@ obsidian-powertool summary
 obsidian-powertool notes [--newest] [SELECTION]
 obsidian-powertool unwritten [SELECTION]
 obsidian-powertool tasks [--all] [SELECTION]
-obsidian-powertool find WORD... [--limit N] [SELECTION]
-obsidian-powertool gather WORD... [--max-words N] [SELECTION]
+obsidian-powertool find WORD... [--also WORDING]... [--limit N] [SELECTION]
+obsidian-powertool gather WORD... [--also WORDING]... [--max-words N] [SELECTION]
 obsidian-powertool show NOTE[#HEADING|#^BLOCK] [--no-text] [--outline]
 obsidian-powertool set NOTE FIELD=VALUE
 obsidian-powertool append NOTE[#HEADING] TEXT
@@ -70,6 +70,7 @@ each but `mcp` takes `--json`.
 | `--newest` | `notes` puts the most recently changed note first |
 | `--all` | `tasks` also prints tasks that are not open |
 | `--limit N` | how many notes `find` shows; 10 without it |
+| `--also WORDING` | on `find` and `gather`, the topic in other words, or in the language the notes are written in; repeat for several |
 | `--max-words N` | how many words of text `gather` prints; 1500 without it |
 | `--no-text` | `show` leaves the note's text out |
 | `--outline` | `show` lists the note's sections and how long each is |

@@ -63,6 +63,16 @@ topics typed as an agent types them: the expected note came first for 38 of
 them instead of 23. The vault is private, so the repository cannot repeat
 the measurement.
 
+Comparing words finds no note that says the topic in other words or in
+another language, which matching by meaning would. An agent is a language
+model and has those words already, so it gives them: `find` and `gather`
+take the topic in several wordings and match a note by the wording it holds
+most of, and the summary counts the notes by the language they are written
+in, told by their small words, so the agent knows which language to add.
+This keeps the tool without a model, an index or a download. Its cost is
+that the agent has to think of the words, and a note it does not think to
+ask for in its own words stays unfound.
+
 A query has to know which vault it asks, and most people have one. When
 nothing names a vault, neither `--vault`, nor the folder the command runs
 in, nor `OBSIDIAN_VAULT`, the vault is taken from the list Obsidian keeps of

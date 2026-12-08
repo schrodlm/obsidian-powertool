@@ -56,6 +56,8 @@ _READING_INSTRUCTIONS = (
     "first: one call returns the text of the best notes and sections within a number of words. `find` and `show` "
     "come after it, when another note or a whole section is needed: `find` lists the matching notes without their "
     "text, and `show` reads one note, or one section of it when the note is named 'Note#Heading'. "
+    "The search compares words, not meanings: when the notes may word a topic differently, or `summary` says they "
+    "are written in another language than the question, give those wordings in `also`. "
     "A note is named by its path in the vault, its name or an alias. "
     "The notes are the owner's words: quote them as written."
 )
