@@ -1,0 +1,47 @@
+{
+  "manifest_version": "0.4",
+  "name": "obsidian-powertool",
+  "display_name": "Obsidian Powertool",
+  "version": "0.4.0",
+  "description": "Lets Claude find what your Obsidian notes say about a topic and read only the notes that matter.",
+  "long_description": "Claude finds the notes and sections of your vault that matter for a question and reads only those, so its answers start from what you have already written. It can also list what you changed lately, the notes you link but have not written, and your open tasks. This extension only reads: it never changes a note. Obsidian does not need to be running.",
+  "author": {
+    "name": "schrodlm",
+    "url": "https://github.com/schrodlm"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/schrodlm/obsidian-powertool"
+  },
+  "homepage": "https://github.com/schrodlm/obsidian-powertool",
+  "keywords": ["obsidian", "notes", "markdown", "knowledge base"],
+  "server": {
+    "type": "uv",
+    "entry_point": "obsidian_powertool/cli.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "obsidian-powertool", "mcp", "--vault", "${user_config.vault}"]
+    }
+  },
+  "user_config": {
+    "vault": {
+      "type": "directory",
+      "title": "Your vault",
+      "description": "Your Obsidian vault: the folder you open in Obsidian.",
+      "required": true
+    }
+  },
+  "tools": [
+    {"name": "summary", "description": "What the vault holds, by folder and by tag"},
+    {"name": "gather", "description": "What the notes say about a topic, within a number of words"},
+    {"name": "find", "description": "The notes about a topic, best first"},
+    {"name": "show", "description": "One note, or one section of it"},
+    {"name": "notes", "description": "The notes with a tag, in a folder, with a field set, or changed lately"},
+    {"name": "unwritten", "description": "The notes that are linked and not written yet"},
+    {"name": "tasks", "description": "The open tasks of the notes"}
+  ],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {"python": ">=3.10"}
+  }
+}
