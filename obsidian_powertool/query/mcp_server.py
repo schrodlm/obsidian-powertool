@@ -250,8 +250,9 @@ TOOLS = (
     Tool(
         name='summary',
         title='Summarize the vault',
-        description="What the vault holds: its notes counted by folder, by tag and by what chosen fields say, and "
-                    "the text of the about note when the owner named one. Call it first.",
+        description="What the vault holds: its notes counted by folder, by tag, by the language they are written "
+                    "in and by what chosen fields say, and the text of the about note when the owner named one. "
+                    "Call it first.",
         properties={},
         required=(),
         answer=_summary,
