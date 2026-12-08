@@ -8,7 +8,8 @@ Two things for an Obsidian vault, in one command:
 - **Ask** the vault what its notes say, from the command line. This is made for
   AI agents: an agent that works with you can find what you have written about
   a topic in one call, and read only the notes that matter. It can also add
-  to your notes, by commands that cannot take away what you wrote.
+  to your notes, by commands that cannot take away what you wrote. An agent
+  without a shell gets the same as tools of an MCP server.
 
 You keep writing in Obsidian. Nothing here needs the Obsidian app running.
 
@@ -108,6 +109,52 @@ lists the notes and the section of each that says most, and
 `obsidian-powertool show "<note>#<heading>"` prints one section.
 `obsidian-powertool summary` says who I am and what the vault covers.
 ```
+
+### As an MCP server
+
+Many programs give their agent tools through servers of the Model Context
+Protocol (MCP), and for an agent without a shell, such as one in a desktop
+chat application, that is the only way to a vault. `obsidian-powertool mcp`
+is such a server: the program the agent runs in starts it, and every command
+of this chapter becomes a tool the agent can call, named as the command, with
+arguments named after its options.
+
+Most programs are told about a server in a JSON file of theirs:
+
+```json
+{
+  "mcpServers": {
+    "vault": {
+      "command": "obsidian-powertool",
+      "args": ["mcp", "--vault", "/home/me/vault"]
+    }
+  }
+}
+```
+
+In Claude Code it is one command:
+
+```sh
+claude mcp add vault -- obsidian-powertool mcp --vault ~/vault
+```
+
+A desktop application may not look for commands where your shell does. If it
+cannot start the server, give it the whole path that `which
+obsidian-powertool` prints.
+
+A tool returns the lines its command prints. The server also sends
+instructions on when to use which tool; a program that passes them on to its
+agent needs no paragraph like the one in "Telling your agent". The vault is
+read anew for every call: what you write in Obsidian while the agent works is
+in its next answer.
+
+With `--read-only` the server has no `set`, `append` and `create`, and the
+agent can only read. Without it, the program you use still decides whether the
+agent may call a tool unasked; the server marks which tools only read.
+
+The server needs nothing installed beyond `obsidian-powertool` itself. It
+speaks the protocol as programs spoke it until 2025, opening with a
+handshake, and as revision 2026-07-28 defines it, without one.
 
 ### Choosing notes
 
@@ -496,11 +543,12 @@ obsidian-powertool show NOTE[#HEADING|#^BLOCK] [--no-text] [--outline]
 obsidian-powertool set NOTE FIELD=VALUE
 obsidian-powertool append NOTE[#HEADING] TEXT
 obsidian-powertool create PATH [TEXT] [--tag TAG]... [--field FIELD=VALUE]...
+obsidian-powertool mcp [--vault DIR] [--read-only]
 ```
 
 `SELECTION` is any of `--tag TAG`, `--where FIELD[=VALUE]`, `--folder DIR`,
-`--changed SINCE` and `--orphans`. Each command also takes `--vault DIR` and
-`--json`.
+`--changed SINCE` and `--orphans`. Each command also takes `--vault DIR`, and
+each but `mcp` takes `--json`.
 
 | Option | Does |
 |---|---|
@@ -518,6 +566,7 @@ obsidian-powertool create PATH [TEXT] [--tag TAG]... [--field FIELD=VALUE]...
 | `--no-text` | `show` leaves the note's text out |
 | `--outline` | `show` lists the note's sections and how long each is |
 | `--tag TAG`, `--field FIELD=VALUE` | on `create`, a tag and a field of the new note's front matter |
+| `--read-only` | `mcp` serves no tool that writes |
 
 `NOTE` is a note's path, name or alias. When several notes share the name,
 give the path. `set NOTE FIELD=` removes the field. A field whose value spans
