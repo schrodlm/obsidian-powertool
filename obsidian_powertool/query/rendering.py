@@ -148,7 +148,7 @@ def search_text(result: SearchResult, fields: tuple[str, ...]) -> str:
         lines.append(f"{note_line(match.note, fields)}  found in: {', '.join(match.found_in)}")
         lines += _where_lines(match)
     if result.total > len(result.matches):
-        lines.append(f"... and {result.total - len(result.matches)} more; raise --limit to see them.")
+        lines.append(f"... and {result.total - len(result.matches)} more; raise the limit to see them.")
     if result.neighbours:
         lines += ['', 'Linked with these:']
         for neighbour in result.neighbours:
