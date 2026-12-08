@@ -19,6 +19,28 @@ class TestGather:
         assert contributions(gathered) == [("raft", None)]
         assert gathered.contributions[0].text == "# RAFT\nA protocol.\n"
 
+    def test_a_short_note_further_down_that_does_not_fit_whole_contributes_its_best_section(self, read_vault):
+        vault = read_vault({
+            "raft.md": "Raft is a protocol.\n",
+            "consensus.md": "# Consensus\nSeveral protocols.\n\n## Raft\nRaft elects a leader by votes.\n\n## Others\n"
+                            + " ".join(["filler"] * 30) + "\n",
+        })
+        assert contributions(gather(vault, vault.notes, "raft", 100)) == [("raft", None), ("consensus", None)]
+        assert contributions(gather(vault, vault.notes, "raft", 20)) == [("raft", None), ("consensus", "Raft")]
+
+    def test_the_best_match_is_gathered_whole_when_it_is_short_and_longer_than_the_budget(self, read_vault):
+        vault = read_vault({"consensus.md": "# Consensus\n\n## Raft\nRaft elects a leader by votes.\n\n## Others\nfiller filler\n"})
+        assert contributions(gather(vault, vault.notes, "raft", 3)) == [("consensus", None)]
+
+    def test_a_short_note_whose_best_section_is_a_heading_alone_is_left_out_when_it_does_not_fit(self, read_vault):
+        vault = read_vault({
+            "raft.md": "Raft is a protocol.\n",
+            "history.md": "# Raft history\n\n## Early\n" + " ".join(["filler"] * 30) + "\n",
+        })
+        gathered = gather(vault, vault.notes, "raft", 20)
+        assert contributions(gathered) == [("raft", None)]
+        assert [note.name for note in gathered.left_out] == ["history"]
+
     def test_a_long_note_contributes_what_its_best_section_says_itself(self, read_vault):
         vault = read_vault({
             "consensus.md": f"# Consensus\n{LONG}\n\n## Raft\nRaft elects a leader.\n\n### Votes\n{LONG}\n\n## Other\n{LONG}\n",
