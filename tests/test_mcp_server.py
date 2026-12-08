@@ -412,7 +412,7 @@ class TestServing:
             {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "show", "arguments": {"note": "Čas"}}},
         ]
         served = subprocess.run(
-            [sys.executable, "-m", "obsidian_powertool.cli", "mcp", "--vault", str(root), "--read-only"],
+            [sys.executable, "-m", "obsidian_powertool.cli", "mcp", "--vault", str(root)],
             input="".join(json.dumps(request, ensure_ascii=False) + "\n" for request in requests).encode("utf-8"),
             capture_output=True, timeout=30, check=True,
         )

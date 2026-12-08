@@ -37,7 +37,8 @@ shapes of the protocol and tells them apart by the request: one that names its
 protocol version is answered as revision 2026-07-28 asks, anything else as
 after a handshake.
 
-Each query and each command that writes is one tool with the command's name.
+Each query is one tool with the command's name, and so is each command that
+writes when the server is started with `--write`.
 A tool is put together from the parts its command is put together from, the
 query and the lines it is printed in, and returns those lines as text and
 nothing else. Its arguments are named after the command's options. Where the
@@ -53,8 +54,12 @@ Arguments are checked by the server against what each tool declares, and a
 mistake in them is an answer the agent reads and corrects, not a protocol
 error, as the specification asks. JSON can spell text that a command line
 cannot, a NUL character or half of a surrogate pair; such text is refused
-there too, before it can reach a note or a note's name. `--read-only` leaves
-the tools that write out of the server altogether, so a client cannot call
+there too, before it can reach a note or a note's name.
+
+The server only reads unless it is started with `--write`. Someone who
+connects a vault to a chat application expects it to be read, and should not
+find out from a changed note that it can also be written. Without `--write`
+the tools that write are not in the server at all, so a client cannot call
 what it was not shown.
 
 ## Consequences
@@ -73,6 +78,8 @@ what it was not shown.
 - A call costs a read of the whole vault, about two seconds for three
   thousand notes. A server that kept the vault in memory would answer faster
   and would have to notice every change made outside it.
+- An owner who wants the agent to add to notes has to start the server with
+  `--write`. The Claude Desktop extension does not, so it cannot write.
 - The hints a tool carries say which tools only read, and that of those that
   write only `set` can replace something. A client may ask the owner before a
   call on that ground; the server itself asks nobody.
