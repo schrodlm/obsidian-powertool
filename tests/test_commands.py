@@ -125,7 +125,7 @@ class TestFind:
         assert "... and 1 more; raise the limit to see them." in lines
 
     def test_no_match_says_so(self, ask):
-        assert ask("find", "paxos") == "No notes match."
+        assert ask("find", "paxos").startswith("No notes match. The search compares words, not meanings")
 
     def test_another_wording_of_the_topic_finds_the_notes_that_use_it(self, ask):
         assert ask("find", "paxos", "--also", "raft").splitlines()[0].startswith("notes/RAFT.md")
@@ -263,7 +263,7 @@ class TestGather:
         assert lines[-3:] == ["", "=== Not gathered, 1 more note on the topic:", "notes/Consensus.md  8 words"]
 
     def test_no_match_says_so(self, ask_sectioned):
-        assert ask_sectioned("gather", "paxos") == "No notes match."
+        assert ask_sectioned("gather", "paxos").startswith("No notes match. The search compares words, not meanings")
 
     def test_another_wording_of_the_topic_gathers_the_notes_that_use_it(self, ask_sectioned):
         lines = ask_sectioned("gather", "paxos", "--also", "append only").splitlines()
