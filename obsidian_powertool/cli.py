@@ -9,6 +9,7 @@ from obsidian_powertool.errors import ConfigError
 from obsidian_powertool.pipeline import run
 from obsidian_powertool.problems import Problem
 from obsidian_powertool.query import commands as query
+from obsidian_powertool.query import mcp_server
 from obsidian_powertool.utils import enforce_dir
 
 
@@ -16,7 +17,7 @@ _FORMER_COMMAND = 'obsidian-md-converter'
 
 
 def main():
-    """`obsidian-powertool <command>`: publish a vault, check it, ask it, or change a field of a note."""
+    """`obsidian-powertool <command>`: publish a vault, check it, ask it, add to it, or serve it to an agent."""
     arguments = program_parser().parse_args()
     sys.exit(arguments.run(arguments))
 
@@ -37,6 +38,7 @@ def program_parser() -> argparse.ArgumentParser:
     _add_run_options(check)
     check.set_defaults(run=_check)
     query.add_commands(commands)
+    mcp_server.add_command(commands)
     return parser
 
 
