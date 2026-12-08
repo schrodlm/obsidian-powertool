@@ -420,6 +420,17 @@ class TestServing:
         assert first["result"]["serverInfo"]["name"] == "obsidian-powertool"
         assert "Logický čas." in text_of(second["result"])
 
+    def test_the_command_serves_the_tools_that_write_only_when_asked(self, root):
+        def tools_served(*options: str) -> list[str]:
+            served = subprocess.run(
+                [sys.executable, "-m", "obsidian_powertool.cli", "mcp", "--vault", str(root), *options],
+                input=b'{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}\n', capture_output=True, timeout=30, check=True,
+            )
+            return [tool["name"] for tool in json.loads(served.stdout)["result"]["tools"]]
+
+        assert tools_served() == ["summary", "gather", "find", "show", "notes", "unwritten", "tasks"]
+        assert tools_served("--write")[-3:] == ["set", "append", "create"]
+
     def test_without_a_vault_the_command_fails_before_it_serves(self, tmp_path):
         served = subprocess.run(
             [sys.executable, "-m", "obsidian_powertool.cli", "mcp", "--vault", str(tmp_path / "none")],
