@@ -66,6 +66,11 @@ _WRITING_INSTRUCTIONS = (
 
 _NOTE_DESCRIPTION = "The note's path in the vault, its name or an alias, such as 'notes/RAFT.md' or 'RAFT'."
 _TOPIC = {'type': 'string', 'description': "What the notes should be about, such as 'leader election'."}
+_ALSO = {
+    'type': 'array', 'items': {'type': 'string'},
+    'description': "The topic in other words, or in the language the notes are written in, such as "
+                   "'volba koordinatora'. A note is found by the wording it holds most of.",
+}
 _SELECTION_ARGUMENTS = {
     'tags': {
         'type': 'array', 'items': {'type': 'string'},
@@ -103,12 +108,14 @@ def _summary(vault: Vault, settings: QuerySettings, given: Given) -> str:
 
 
 def _gather(vault: Vault, settings: QuerySettings, given: Given) -> str:
-    gathered = gather(vault, _selection(given).of(vault), given['topic'], given.get('max_words', DEFAULT_GATHERED_WORDS))
+    gathered = gather(vault, _selection(given).of(vault), given['topic'], given.get('max_words', DEFAULT_GATHERED_WORDS),
+                      given.get('also', ()))
     return rendering.gathered_text(gathered, settings.fields)
 
 
 def _find(vault: Vault, settings: QuerySettings, given: Given) -> str:
-    result = search(vault, _selection(given).of(vault), given['topic'], given.get('limit', DEFAULT_LIMIT))
+    result = search(vault, _selection(given).of(vault), given['topic'], given.get('limit', DEFAULT_LIMIT),
+                    given.get('also', ()))
     return rendering.search_text(result, settings.fields)
 
 
@@ -256,6 +263,7 @@ TOOLS = (
                     "words. The cheapest way to read what the vault says about something.",
         properties={
             'topic': _TOPIC,
+            'also': _ALSO,
             'max_words': {
                 'type': 'integer', 'minimum': 1,
                 'description': f"How many words of text to gather ({DEFAULT_GATHERED_WORDS} without it). The best "
@@ -274,6 +282,7 @@ TOOLS = (
                     "them: `gather` reads what they say about the topic, `show` one of them.",
         properties={
             'topic': _TOPIC,
+            'also': _ALSO,
             'limit': {'type': 'integer', 'minimum': 1, 'description': f"How many notes to list ({DEFAULT_LIMIT} without it)."},
             **_SELECTION_ARGUMENTS,
         },

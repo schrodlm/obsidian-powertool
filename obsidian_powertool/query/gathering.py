@@ -1,5 +1,6 @@
 """Gathering what the vault says about a topic into one answer of a chosen length."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from obsidian_powertool.query.search import Match, search
@@ -35,16 +36,18 @@ class Gathered:
     left_out: list[VaultNote]
 
 
-def gather(vault: Vault, notes: list[VaultNote], topic: str, word_budget: int) -> Gathered:
+def gather(vault: Vault, notes: list[VaultNote], topic: str, word_budget: int,
+           other_wordings: Sequence[str] = ()) -> Gathered:
     """
     The text of the notes among `notes` that say most about the topic, best first, until `word_budget` words are
     gathered. A short note comes whole and so does a note named for the topic, when it fits; a long note contributes
     the section that says most about the topic, without the sections below it, and so does a short note that does
     not fit whole, unless it is the best match or that section is a heading alone. A contribution that does not fit
     is left out and a smaller one further down may still be taken; the best one is always taken, so there is an
-    answer when the budget is smaller than it. A note without text contributes nothing.
+    answer when the budget is smaller than it. A note without text contributes nothing. `other_wordings`
+    say the topic in other words, as for `search`.
     """
-    matches = search(vault, notes, topic, _MATCHES_CONSIDERED).matches
+    matches = search(vault, notes, topic, _MATCHES_CONSIDERED, other_wordings).matches
     contributions: list[Contribution] = []
     left_out = []
     remaining = word_budget

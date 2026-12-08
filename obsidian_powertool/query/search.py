@@ -3,6 +3,7 @@
 import dataclasses
 import math
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from obsidian_powertool.query.sections import Section, sections_of
@@ -61,7 +62,7 @@ class SearchResult:
     neighbours: list[Neighbour]
 
 
-def search(vault: Vault, notes: list[VaultNote], topic: str, limit: int) -> SearchResult:
+def search(vault: Vault, notes: list[VaultNote], topic: str, limit: int, other_wordings: Sequence[str] = ()) -> SearchResult:
     """
     The notes among `notes` that hold the topic's words, best first, and the notes linked with the best of them,
     which may lie anywhere in the vault.
@@ -69,14 +70,23 @@ def search(vault: Vault, notes: list[VaultNote], topic: str, limit: int) -> Sear
     A word counts for more in a note's name than in its tags, there for more than in a heading, and least in the
     text. A word few of the notes hold counts for more than one most of them hold, so in 'reset by the watchdog' the
     last word decides; a note holding only some of the words keeps the share of its score those words carry.
+
+    `other_wordings` say the topic in other words or in another language. Each wording is searched for on its own
+    and a note is matched by the one it holds most of, so a note in Czech found by 'volba koordinatora' is not held
+    to the words of 'leader election' as well.
     """
     read = [_NoteWords.of(note, vault.body(note)) for note in notes]
-    searched = _searched_words(topic_words(topic), read)
-    matches = [match for match in (_match(words, searched) for words in read) if match is not None]
+    vocabulary = set()
+    for words in read:
+        for place in words.places:
+            vocabulary.update(place)
+    wordings = dict.fromkeys(topic_words(wording) for wording in (topic, *other_wordings))
+    searched_per_wording = [_searched_words(wanted, read, vocabulary) for wanted in wordings]
+    found = [best for best in (_best_match(words, searched_per_wording) for words in read) if best is not None]
     # The sort keeps notes with the same score in the vault's order.
-    matches.sort(key=lambda match: -match.score)
-    shown = [_with_section(match, vault.body(match.note), searched) for match in matches[:limit]]
-    return SearchResult(shown, len(matches), _neighbours(vault, shown))
+    found.sort(key=lambda best: -best.match.score)
+    shown = [_with_section(best.match, vault.body(best.match.note), best.searched) for best in found[:limit]]
+    return SearchResult(shown, len(found), _neighbours(vault, shown))
 
 
 @dataclass(frozen=True)
@@ -125,11 +135,8 @@ class _SearchedWord:
         return min(mentions, _TEXT_MENTIONS_COUNTED)
 
 
-def _searched_words(wanted: tuple[str, ...], read: list[_NoteWords]) -> list[_SearchedWord]:
-    vocabulary = set()
-    for words in read:
-        for place in words.places:
-            vocabulary.update(place)
+def _searched_words(wanted: tuple[str, ...], read: list[_NoteWords], vocabulary: set[str]) -> list[_SearchedWord]:
+    """The words of one wording, compared with `vocabulary`, every word the read notes hold."""
     searched = []
     for word in wanted:
         shares = {}
@@ -141,6 +148,32 @@ def _searched_words(wanted: tuple[str, ...], read: list[_NoteWords]) -> list[_Se
         rarity = math.log(1 + (len(read) - holding + _RARITY_SMOOTHING) / (holding + _RARITY_SMOOTHING))
         searched.append(_SearchedWord(word=word, weight=rarity ** _RARITY_POWER, shares=shares))
     return searched
+
+
+@dataclass(frozen=True)
+class _Found:
+    """A note's match with one wording, and the words of that wording."""
+    match: Match
+    searched: list[_SearchedWord]
+
+    @property
+    def rank(self) -> tuple[float, float]:
+        # A wording the note holds whole says more than a higher score for half of another, which a gathering
+        # would then leave out as beside the topic.
+        return (self.match.share_of_topic, self.match.score)
+
+
+def _best_match(words: _NoteWords, searched_per_wording: list[list[_SearchedWord]]) -> _Found | None:
+    """The note's match with the wording it holds most of; of two it holds alike, the one it scores more with."""
+    best = None
+    for searched in searched_per_wording:
+        match = _match(words, searched)
+        if match is None:
+            continue
+        found = _Found(match, searched)
+        if best is None or found.rank > best.rank:
+            best = found
+    return best
 
 
 def _match(words: _NoteWords, searched: list[_SearchedWord]) -> Match | None:
