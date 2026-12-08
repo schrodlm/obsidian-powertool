@@ -46,8 +46,8 @@ every note is printed on one line:
   A field means what the vault's owner means by it; the summary's about note may say.
 """
 
-_DEFAULT_LIMIT = 10
-_DEFAULT_GATHERED_WORDS = 1500
+DEFAULT_LIMIT = 10
+DEFAULT_GATHERED_WORDS = 1500
 _FROM_INPUT = '-'
 
 
@@ -163,12 +163,24 @@ def _text_given(text: str) -> str:
 
 
 def _selection(arguments: argparse.Namespace) -> Selection:
+    return selection_of(arguments.tag, arguments.where, arguments.folder, arguments.changed, arguments.orphans)
+
+
+def selection_of(tags: list[str], where: list[str], folder: str | None, changed: str | None, orphans: bool) -> Selection:
+    """
+    The notes that the options of a command choose, each option as it is typed.
+
+    Example: selection_of(['embedded'], ['state=shaky'], 'notes', '7d', False)
+
+    Raises:
+        VaultError: when a condition or the time is not written as the options ask.
+    """
     return Selection(
-        tags=tuple(arguments.tag),
-        conditions=tuple(Condition.parse(condition) for condition in arguments.where),
-        folder=None if arguments.folder is None else vault_path(arguments.folder),
-        changed_since=None if arguments.changed is None else changed_since(arguments.changed, datetime.datetime.now()),
-        only_orphans=arguments.orphans,
+        tags=tuple(tags),
+        conditions=tuple(Condition.parse(condition) for condition in where),
+        folder=None if folder is None else vault_path(folder),
+        changed_since=None if changed is None else changed_since(changed, datetime.datetime.now()),
+        only_orphans=orphans,
     )
 
 
@@ -208,14 +220,14 @@ def add_commands(commands: argparse._SubParsersAction):
     tasks.add_argument('--all', action='store_true', help='Also the tasks that are done or have another status')
     find = command('find', _find, [selecting], 'The notes relevant to a topic, best first, and the notes linked with them', prints_notes=True)
     find.add_argument('words', nargs='+', metavar='WORD', help='What the notes should be about')
-    find.add_argument('--limit', type=_count, default=_DEFAULT_LIMIT, metavar='N',
-                      help=f'How many notes to show (default: {_DEFAULT_LIMIT})')
+    find.add_argument('--limit', type=_count, default=DEFAULT_LIMIT, metavar='N',
+                      help=f'How many notes to show (default: {DEFAULT_LIMIT})')
     gathering = command('gather', _gather, [selecting],
                         'What the notes say about a topic: the text of the best notes and sections, within a number of words',
                         prints_notes=True)
     gathering.add_argument('words', nargs='+', metavar='WORD', help='What the notes should be about')
-    gathering.add_argument('--max-words', type=_count, default=_DEFAULT_GATHERED_WORDS, metavar='N',
-                           help=f'How many words of text to gather (default: {_DEFAULT_GATHERED_WORDS}); the best '
+    gathering.add_argument('--max-words', type=_count, default=DEFAULT_GATHERED_WORDS, metavar='N',
+                           help=f'How many words of text to gather (default: {DEFAULT_GATHERED_WORDS}); the best '
                                 'match is printed even when it alone is longer')
     show = command('show', _show, [], 'One note: the notes it links to, the notes that link to it, and its text', prints_notes=True)
     show.add_argument('note', metavar='NOTE[#PART]',
