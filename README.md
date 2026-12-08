@@ -4,11 +4,18 @@
 [![Release](https://img.shields.io/github/v/release/schrodlm/obsidian-powertool)](https://github.com/schrodlm/obsidian-powertool/releases/latest)
 [![PyPI](https://img.shields.io/pypi/v/obsidian-powertool)](https://pypi.org/project/obsidian-powertool/)
 
-**Answers from your own notes, in your own words.**
+obsidian-powertool makes an Obsidian vault useful outside Obsidian. It does
+three things:
 
-You ask Claude about something you studied last month and get an answer
-written for anybody. With your Obsidian vault connected, it reads what you
-wrote on the topic first, and answers in your words, from where you stopped.
+- **Gives AI agents the context of your notes.** An agent such as Claude
+  reads what you wrote on a topic before it answers, and can add to your
+  notes when you let it.
+- **Publishes your notes.** Chosen folders become pages for a website, with
+  any static site generator.
+- **Is a command-line tool.** Everything above is one command, for you, your
+  scripts and your agents: `obsidian-powertool find raft`.
+
+The same question, asked without the vault and with it:
 
 ![The same question asked twice: first answered from nowhere, then from the vault's notes](https://raw.githubusercontent.com/schrodlm/obsidian-powertool/master/docs/media/ask.gif)
 
@@ -44,8 +51,6 @@ computer: [which one](https://github.com/schrodlm/obsidian-powertool/blob/master
 - **Nothing to set up around it.** No plugin, no account, and Obsidian need
   not be running. The tool sends nothing anywhere.
 - **It follows your links, aliases, tags and tasks** the way Obsidian does.
-- **It also publishes.** Installed on the command line, it turns chosen
-  folders into pages for a website, with any static site generator.
 
 ## Read on
 
