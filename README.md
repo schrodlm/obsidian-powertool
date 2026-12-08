@@ -10,6 +10,8 @@ You ask Claude about something you studied last month and get an answer
 written for anybody. With your Obsidian vault connected, it reads what you
 wrote on the topic first, and answers in your words, from where you stopped.
 
+![The same question asked twice: first answered from nowhere, then from the vault's notes](https://raw.githubusercontent.com/schrodlm/obsidian-powertool/master/docs/media/ask.gif)
+
 ## Start here
 
 | You use | Needs | Do this |
