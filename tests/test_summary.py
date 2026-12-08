@@ -18,6 +18,10 @@ NOTES = {
 }
 
 
+CZECH = "Proces, který si všimne, že koordinátor mlčí, se prohlásí za kandidáta, nebo je pomalý."
+ENGLISH = "The leader is the one that the others agree on, and it sends the log to them."
+
+
 def counts(groups: list[Group]) -> dict[str, int]:
     return {group.name: group.notes for group in groups}
 
@@ -65,3 +69,14 @@ class TestSummary:
         summary = summarize(read_vault({"a.md": "---\ntags: [a\n---\nx", "b.md": b"\xff\xfe"}), QuerySettings())
         assert summary.invalid_front_matter == [PurePosixPath("a.md")]
         assert summary.unreadable == [PurePosixPath("b.md")]
+
+    def test_notes_are_counted_by_the_language_they_are_written_in_the_most_used_first(self, read_vault):
+        summary = summarize(read_vault({"a.md": ENGLISH, "b.md": CZECH, "c.md": CZECH, "short.md": "RAFT"}), QuerySettings())
+        assert list(summary.languages.items()) == [("Czech", 2), ("English", 1)]
+
+    def test_a_language_of_fewer_than_one_note_in_twenty_is_left_out(self, read_vault):
+        notes = {f"note {number}.md": ENGLISH for number in range(20)}
+        assert summarize(read_vault({**notes, "stray.md": CZECH}), QuerySettings()).languages == {"English": 20}
+
+    def test_a_vault_of_notes_too_short_to_tell_names_no_language(self, read_vault):
+        assert summarize(read_vault(NOTES), QuerySettings()).languages == {}
