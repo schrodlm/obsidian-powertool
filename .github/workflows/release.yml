@@ -1,0 +1,77 @@
+name: Release
+
+# Pushing a tag such as v0.5.0 publishes that version to PyPI and makes a GitHub release with the Claude Desktop
+# extension attached.
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install the package and the build tool
+        run: pip install -e ".[test]" build
+
+      - name: Check that the tag is the package's version
+        run: |
+          declared="v$(python -c 'import importlib.metadata; print(importlib.metadata.version("obsidian-powertool"))')"
+          if [ "$declared" != "$GITHUB_REF_NAME" ]; then
+            echo "The tag is $GITHUB_REF_NAME but pyproject.toml declares $declared"
+            exit 1
+          fi
+
+      - name: Run tests
+        run: pytest tests/
+
+      - name: Build the package
+        run: python -m build
+
+      - name: Pack the Claude Desktop extension
+        # Only committed files go in: the test run left its caches in the folder.
+        run: |
+          mkdir bundle
+          cp mcpb/manifest.json pyproject.toml README.md bundle/
+          git archive HEAD obsidian_powertool | tar -x -C bundle
+          npx --yes @anthropic-ai/mcpb@2.1.2 pack bundle obsidian-powertool.mcpb
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            dist/
+            obsidian-powertool.mcpb
+
+  # Apart from the build, so that nothing the build installs runs with the right to publish.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      # PyPI takes the upload on the word of this workflow's identity, so the repository holds no PyPI password.
+      id-token: write
+      # To make the GitHub release.
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          # A run repeated after the release below failed finds the version uploaded already.
+          skip-existing: true
+
+      - name: Make the GitHub release
+        run: gh release create "$GITHUB_REF_NAME" dist/* obsidian-powertool.mcpb --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
