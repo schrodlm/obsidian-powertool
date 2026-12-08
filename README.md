@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/schrodlm/obsidian-powertool)](https://github.com/schrodlm/obsidian-powertool/releases/latest)
 [![PyPI](https://img.shields.io/pypi/v/obsidian-powertool)](https://pypi.org/project/obsidian-powertool/)
 
-**Your AI agent has never read your notes. This lets it.**
+**Answers from your own notes, in your own words.**
 
 You ask Claude about something you studied last month and get an answer
 written for anybody. With your Obsidian vault connected, it reads what you
