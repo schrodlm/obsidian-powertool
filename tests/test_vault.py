@@ -2,7 +2,7 @@
 
 import datetime
 import os
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 import pytest
 
@@ -88,9 +88,19 @@ class TestNote:
         os.utime(root / "a.md", (0, datetime.datetime(2026, 12, 1, 9, 30).timestamp()))
         assert Vault.read(root, ()).notes[0].changed == datetime.datetime(2026, 12, 1, 9, 30)
 
-    def test_a_note_whose_file_time_no_calendar_holds_is_unreadable(self, write_vault):
+    def test_a_note_whose_file_time_no_calendar_holds_is_unreadable(self, write_vault, monkeypatch):
         root = write_vault({"a.md": "x", "b.md": "x"})
-        os.utime(root / "a.md", (0, 10 ** 12))
+        real_stat = Path.stat
+
+        # Some file systems keep no time that far ahead and store their latest one instead, so the time is given
+        # here and not written to the file.
+        def stat_with_a_time_in_year_33658(path, **options):
+            result = real_stat(path, **options)
+            if path.name != "a.md":
+                return result
+            return os.stat_result((*result[:8], 10 ** 12, result[9]))
+
+        monkeypatch.setattr(Path, "stat", stat_with_a_time_in_year_33658)
         vault = Vault.read(root, ())
         assert paths(vault.notes) == ["b.md"]
         assert list(vault.unreadable) == [PurePosixPath("a.md")]
