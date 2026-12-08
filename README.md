@@ -1,5 +1,9 @@
 # obsidian-powertool
 
+[![Tests](https://github.com/schrodlm/obsidian-powertool/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/schrodlm/obsidian-powertool/actions/workflows/test.yml)
+[![Release](https://img.shields.io/github/v/release/schrodlm/obsidian-powertool)](https://github.com/schrodlm/obsidian-powertool/releases/latest)
+[![PyPI](https://img.shields.io/pypi/v/obsidian-powertool)](https://pypi.org/project/obsidian-powertool/)
+
 Your Obsidian vault, for your AI agent and for your website. An agent is an
 AI program, such as Claude, that can use tools on your computer.
 
