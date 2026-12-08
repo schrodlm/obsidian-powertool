@@ -19,6 +19,10 @@ The same question, asked without the vault and with it:
 
 ![The same question asked twice: first answered from nowhere, then from the vault's notes](https://raw.githubusercontent.com/schrodlm/obsidian-powertool/master/docs/media/ask.gif)
 
+And the same notes, published as a website:
+
+![A note as written in Obsidian turns into a page of a website](https://raw.githubusercontent.com/schrodlm/obsidian-powertool/master/docs/media/publish.gif)
+
 ## Start here
 
 | You use | Needs | Do this |
