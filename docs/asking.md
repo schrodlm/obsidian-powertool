@@ -74,9 +74,15 @@ is such a server: the program the agent runs in starts it, and every query
 of this chapter becomes a tool the agent can call, named as the command, with
 arguments named after its options.
 
-[Start here](../README.md#start-here) shows how to add the server to a program. `uvx`
-fetches `obsidian-powertool` the first time and runs it, so nothing has to be
-installed first but uv itself. Where it is installed already, `"command":
+[Start here](../README.md#start-here) shows how to add the server to Claude.
+Most other programs keep a list of servers in a JSON file, where this one is:
+
+```json
+{"mcpServers": {"vault": {"command": "uvx", "args": ["obsidian-powertool", "mcp"]}}}
+```
+
+`uvx` fetches `obsidian-powertool` the first time and runs it, so nothing has
+to be installed first but [uv](https://docs.astral.sh/uv/) itself. Where it is installed already, `"command":
 "obsidian-powertool", "args": ["mcp"]` starts the same server.
 
 With several vaults on the computer, add `--vault` and the folder: `"args":
@@ -86,7 +92,8 @@ A desktop application may not look for commands where your shell does. If it
 cannot start the server, give it the whole path that `which uvx` prints.
 
 The Claude Desktop extension holds the program's code, has the application
-fetch what it depends on, and serves only the tools that read.
+fetch what it depends on, and serves only the tools that read. Its first
+start needs an internet connection.
 
 A tool returns the lines its command prints. The server also sends
 instructions on when to use which tool; a program that passes them on to its

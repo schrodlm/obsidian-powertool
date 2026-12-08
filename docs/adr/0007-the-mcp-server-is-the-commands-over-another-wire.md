@@ -70,7 +70,7 @@ what it was not shown.
   shapes, and I ran the server against the protocol's own Python client, with
   a handshake and without, before accepting this.
 - An agent with a shell and an agent without one read the same answers, so
-  what the README says about the commands holds for the tools. A command and
+  what the documentation says about the commands holds for the tools. A command and
   its tool are two short callers of the same parts, and a new option has to
   be given to both.
 - A client that wants typed results gets none. If one needs them, the JSON
