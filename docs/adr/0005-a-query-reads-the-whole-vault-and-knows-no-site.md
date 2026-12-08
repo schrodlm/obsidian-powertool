@@ -63,6 +63,15 @@ topics typed as an agent types them: the expected note came first for 38 of
 them instead of 23. The vault is private, so the repository cannot repeat
 the measurement.
 
+A query has to know which vault it asks, and most people have one. When
+nothing names a vault, neither `--vault`, nor the folder the command runs
+in, nor `OBSIDIAN_VAULT`, the vault is taken from the list Obsidian keeps of
+the vaults it has opened, when exactly one of them is still there. That file
+is Obsidian's own and its form is not promised, so a list that cannot be read
+as expected counts as no list, and the command asks for the vault to be
+named. With several vaults it lists them and chooses none: a guess here
+could lead a command that writes to the wrong notes.
+
 ## Consequences
 
 - A vault that publishes nothing can be asked, and a published vault is asked

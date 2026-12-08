@@ -1,5 +1,6 @@
 """Where the vault is, and what its owner set for queries in the vault's config file."""
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -12,17 +13,30 @@ from obsidian_powertool.errors import ConfigError, VaultError
 VAULT_VARIABLE = 'OBSIDIAN_VAULT'
 # The folder Obsidian keeps its settings in, which marks a vault's root.
 _OBSIDIAN_FOLDER = '.obsidian'
+# Where Obsidian keeps the list of the vaults it has opened, below the folder each environment variable names:
+# on Linux as installed, by Flatpak and by Snap, on macOS and on Windows.
+_OBSIDIAN_VAULT_LISTS = (
+    ('XDG_CONFIG_HOME', 'obsidian/obsidian.json'),
+    ('HOME', '.config/obsidian/obsidian.json'),
+    ('HOME', '.var/app/md.obsidian.Obsidian/config/obsidian/obsidian.json'),
+    ('HOME', 'snap/obsidian/current/.config/obsidian/obsidian.json'),
+    ('HOME', 'Library/Application Support/obsidian/obsidian.json'),
+    ('APPDATA', 'obsidian/obsidian.json'),
+)
 
 
 def locate_vault(named: str | None, environment: Mapping[str, str], working_directory: Path) -> Path:
     """
     The vault a query asks: the one named on the command line, else the one the command runs inside, else the one
-    the environment names.
+    the environment names, else the only vault Obsidian has opened on this computer.
 
     Raises:
-        VaultError: when there is no vault to ask, or the folder named does not exist.
+        VaultError: when there is no vault to ask, Obsidian has opened several, or the folder named does not exist.
     """
     if named is not None:
+        if not named.strip():
+            # An empty path would otherwise name the folder the command runs in.
+            raise VaultError("--vault names no folder.")
         return _existing(Path(named).expanduser(), "--vault")
     for folder in (working_directory, *working_directory.parents):
         if (folder / _OBSIDIAN_FOLDER).is_dir():
@@ -30,9 +44,61 @@ def locate_vault(named: str | None, environment: Mapping[str, str], working_dire
     from_environment = environment.get(VAULT_VARIABLE)
     if from_environment:
         return _existing(Path(from_environment).expanduser(), VAULT_VARIABLE)
+    opened = _vaults_obsidian_has_opened(environment)
+    if len(opened) == 1:
+        return opened[0]
+    if opened:
+        listed = ''.join(f"\n  {vault}" for vault in opened)
+        raise VaultError(
+            f"Obsidian has opened {len(opened)} vaults on this computer:{listed}\n"
+            f"To choose one, pass --vault <folder>, run the command inside the vault, or set {VAULT_VARIABLE}."
+        )
     raise VaultError(
         f"No vault to ask: run the command inside a vault, pass --vault <folder>, or set {VAULT_VARIABLE}."
     )
+
+
+def _vaults_obsidian_has_opened(environment: Mapping[str, str]) -> list[Path]:
+    """
+    The vaults Obsidian has opened on this computer and that are still there, in the order of their paths. Obsidian
+    is found through the environment, so an empty one leads to no vaults. A vault that is gone is not counted,
+    since Obsidian keeps listing the vaults that were deleted.
+    """
+    vaults = set()
+    for variable, below in _OBSIDIAN_VAULT_LISTS:
+        if environment.get(variable):
+            vaults.update(_vaults_listed_in(Path(environment[variable]) / below))
+    return sorted(vaults)
+
+
+def _vaults_listed_in(vault_list: Path) -> list[Path]:
+    """
+    The vaults Obsidian's list names that are there. The file is Obsidian's own and its form is not promised, so a
+    list that is missing, or not in the form known here, names no vaults.
+
+    Example of the file: {"vaults": {"1a2b": {"path": "/home/me/vault", "ts": 1700000000000, "open": true}}}
+    """
+    try:
+        listed = json.loads(vault_list.read_text(encoding='utf-8'))
+    except (OSError, ValueError, RecursionError):
+        return []
+    entries = listed.get('vaults') if isinstance(listed, dict) else None
+    if not isinstance(entries, dict):
+        return []
+    vaults = []
+    for entry in entries.values():
+        path = entry.get('path') if isinstance(entry, dict) else None
+        if isinstance(path, str) and _is_a_vault(Path(path)):
+            vaults.append(Path(path).resolve())
+    return vaults
+
+
+def _is_a_vault(folder: Path) -> bool:
+    """Whether a listed path is a vault that can be asked: given from the root, and holding Obsidian's own folder."""
+    try:
+        return folder.is_absolute() and (folder / _OBSIDIAN_FOLDER).is_dir()
+    except OSError:
+        return False
 
 
 def vault_path(text: str) -> PurePosixPath:

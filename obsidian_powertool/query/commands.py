@@ -189,7 +189,7 @@ def add_commands(commands: argparse._SubParsersAction):
     # Given to every command, so the options that say which vault and which form the answer takes work on all of them.
     everywhere = argparse.ArgumentParser(add_help=False)
     everywhere.add_argument('--vault', metavar='DIR',
-                            help=f'The vault to ask (default: the vault the command runs in, else ${VAULT_VARIABLE})')
+                            help=f'The vault to ask (default: the vault the command runs in, else ${VAULT_VARIABLE}, else the only vault Obsidian has opened)')
     everywhere.add_argument('--json', action='store_true', help='Print the answer as JSON')
 
     selecting = argparse.ArgumentParser(add_help=False)
