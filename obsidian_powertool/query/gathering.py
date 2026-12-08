@@ -38,10 +38,11 @@ class Gathered:
 def gather(vault: Vault, notes: list[VaultNote], topic: str, word_budget: int) -> Gathered:
     """
     The text of the notes among `notes` that say most about the topic, best first, until `word_budget` words are
-    gathered. A short note comes whole and so does a note named for the topic, when it fits; any other contributes
-    the section that says most about the topic, without the sections below it. A contribution that does not fit is
-    left out and a smaller one further down may still be taken; the best one is always taken, so there is an answer
-    when the budget is smaller than it. A note without text contributes nothing.
+    gathered. A short note comes whole and so does a note named for the topic, when it fits; a long note contributes
+    the section that says most about the topic, without the sections below it, and so does a short note that does
+    not fit whole, unless it is the best match or that section is a heading alone. A contribution that does not fit
+    is left out and a smaller one further down may still be taken; the best one is always taken, so there is an
+    answer when the budget is smaller than it. A note without text contributes nothing.
     """
     matches = search(vault, notes, topic, _MATCHES_CONSIDERED).matches
     contributions: list[Contribution] = []
@@ -50,7 +51,7 @@ def gather(vault: Vault, notes: list[VaultNote], topic: str, word_budget: int) -
     for match in matches:
         if match.share_of_topic < _LEAST_SHARE_OF_TOPIC or match.note.is_placeholder:
             continue
-        contribution = _contribution_of(vault, match, remaining)
+        contribution = _contribution_of(vault, match, remaining, is_best=not contributions)
         if contributions and contribution.word_count > remaining:
             left_out.append(match.note)
             continue
@@ -59,13 +60,21 @@ def gather(vault: Vault, notes: list[VaultNote], topic: str, word_budget: int) -
     return Gathered(contributions, left_out)
 
 
-def _contribution_of(vault: Vault, match: Match, remaining: int) -> Contribution:
+def _contribution_of(vault: Vault, match: Match, remaining: int, is_best: bool) -> Contribution:
     body = vault.body(match.note)
     is_short = match.note.word_count <= _SHORT_NOTE_WORDS
     if match.note.word_count <= remaining and (is_short or match.named_for_topic):
         return Contribution(match.note, None, body)
     # A note found by its name alone has no best section; its opening says what it is about.
     section = match.section or next(iter(sections_of(body)), None)
-    if section is None or is_short:
+    if section is None:
+        return Contribution(match.note, None, body)
+    # The best match is printed whatever its length, so a short one keeps its thread. Further down, a part of a
+    # short note is better than none of it, as long as the part says something.
+    if is_short and (is_best or _is_a_heading_alone(section)):
         return Contribution(match.note, None, body)
     return Contribution(match.note, section, section.own_text)
+
+
+def _is_a_heading_alone(section: Section) -> bool:
+    return section.heading is not None and len(section.own_text.strip().splitlines()) <= 1
