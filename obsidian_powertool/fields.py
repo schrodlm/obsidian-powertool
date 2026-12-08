@@ -34,10 +34,10 @@ def parse_new_field(text: str) -> tuple[str, str]:
     Raises:
         VaultError: when the text is no field with a value.
     """
-    field, value = parse_assignment(text)
-    if value is None:
+    field, _, value = text.partition('=')
+    if not field.strip() or not value.strip():
         raise VaultError(f"Give a new note's field a value, as 'state=new': '{text}'")
-    return field, value
+    return field.strip(), value.strip()
 
 
 def set_field(note_file: Path, field: str, value: str | None) -> str | None:
