@@ -45,7 +45,7 @@ _INVALID_PARAMS = -32602
 _INTERNAL_ERROR = -32603
 _UNSUPPORTED_VERSION = -32022
 
-# The tools change only when the server is started again, with or without --read-only.
+# The tools change only when the server is started again, with or without --write.
 _FRESH_FOR_MS = 3_600_000
 
 _READING_INSTRUCTIONS = (
@@ -567,7 +567,7 @@ def run(arguments: argparse.Namespace) -> int:
     except VaultError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-    server = Server(root, arguments.read_only, _installed_version())
+    server = Server(root, read_only=not arguments.write, version=_installed_version())
     answers = sys.stdout.buffer
     # The client reads every line of the output as a message, so whatever else prints goes to the error stream.
     sys.stdout = sys.stderr
@@ -588,11 +588,11 @@ def _installed_version() -> str:
 
 def add_command(commands: argparse._SubParsersAction):
     """Add `mcp` to the program's commands."""
-    description = ('Serve the vault to an agent as an MCP server on the standard streams: the queries and the '
-                   'commands that write become tools the agent calls')
+    description = ('Serve the vault to an agent as an MCP server on the standard streams: the queries become tools '
+                   'the agent calls, and with --write the commands that write too')
     added = commands.add_parser('mcp', help=description, description=description)
     added.add_argument('--vault', metavar='DIR',
                        help=f'The vault to serve (default: the vault the command runs in, else ${VAULT_VARIABLE}, else the only vault Obsidian has opened)')
-    added.add_argument('--read-only', action='store_true',
-                       help="Leave out the tools that write: 'set', 'append' and 'create'")
+    added.add_argument('--write', action='store_true',
+                       help="Also serve the tools that write: 'set', 'append' and 'create'")
     added.set_defaults(run=run)
