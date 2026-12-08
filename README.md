@@ -58,7 +58,7 @@ notes/Leader election.md  [distributed_system]  state=shaky  152 words  found in
     A process that notices the coordinator is silent sends ELECTION to every process with a higher id.
 notes/RAFT.md  [distributed_system]  state=solid  1090 words  found in: heading, text
     under 'Leader election' (64 words): A follower that hears no heartbeat becomes a candidate.
-... and 19 more; raise --limit to see them.
+... and 19 more; raise the limit to see them.
 
 Linked with these:
 notes/Consensus.md  [distributed_system]  799 words  linked with: Leader election, RAFT

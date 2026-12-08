@@ -293,7 +293,7 @@ class TestShown:
     def test_a_part_the_note_lacks_is_refused_with_or_without_the_text(self, read_vault):
         vault = read_vault({"a.md": "## Log\nEntries.\n"})
         for with_text in (True, False):
-            with pytest.raises(VaultError, match=r"a.md has no part 'Votes'. 'show --outline' lists its headings\."):
+            with pytest.raises(VaultError, match=r"a.md has no part 'Votes'. Its outline lists its headings\."):
                 vault.shown(vault.named("a"), with_text=with_text, part="Votes", with_outline=False)
 
     def test_the_outline_lists_every_section_of_the_note_even_beside_a_part(self, read_vault):

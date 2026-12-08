@@ -122,7 +122,7 @@ class TestFind:
 
     def test_a_cut_list_says_how_many_more_there_are(self, ask):
         lines = ask("find", "distributed", "--limit", "1").splitlines()
-        assert "... and 1 more; raise --limit to see them." in lines
+        assert "... and 1 more; raise the limit to see them." in lines
 
     def test_no_match_says_so(self, ask):
         assert ask("find", "paxos") == "No notes match."
@@ -232,7 +232,7 @@ class TestParts:
         assert ask_sectioned("show", "RAFT#^timeouts").endswith("^timeouts, 3 words:\n\nRandom timeouts decide.")
 
     def test_a_part_the_note_lacks_is_refused(self, ask_sectioned):
-        with pytest.raises(VaultError, match=r"notes/RAFT.md has no part 'Snapshots'. 'show --outline' lists its headings\."):
+        with pytest.raises(VaultError, match=r"notes/RAFT.md has no part 'Snapshots'. Its outline lists its headings\."):
             ask_sectioned("show", "RAFT#Snapshots")
 
     def test_a_block_the_note_does_not_mark_is_refused_even_without_the_text(self, ask_sectioned):

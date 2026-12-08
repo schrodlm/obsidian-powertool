@@ -189,7 +189,7 @@ class Vault:
         if part is not None:
             found = part_named(self.body(note), part)
             if found is None:
-                raise VaultError(f"{note.path} has no part '{part}'. 'show --outline' lists its headings.")
+                raise VaultError(f"{note.path} has no part '{part}'. Its outline lists its headings.")
         text = None
         if with_text:
             text = self.text(note) if found is None else found.text
