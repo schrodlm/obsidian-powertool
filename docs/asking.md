@@ -25,7 +25,7 @@ long note the agent can read those 64 words and leave the other thousand.
 
 | Command | Prints | An agent uses it to |
 |---|---|---|
-| `summary` | the vault's notes counted by folder and by tag, below a note about you | learn who it is working with and what the vault covers, once per session |
+| `summary` | the vault's notes counted by folder, by tag and by language, below a note about you | learn who it is working with and what the vault covers, once per session |
 | `find WORD...` | the notes about a topic, best first, then notes linked with them | see what you already wrote before it explains or builds on a topic |
 | `notes` | the notes with a tag, in a folder, with a field set, or changed lately | list an area, every note in some state, or what you worked on this week |
 | `gather WORD...` | the text of the best notes and sections on a topic, up to a number of words | get what you wrote about a topic in one call, at a cost it chooses |
@@ -62,7 +62,10 @@ you explain a topic to me or build on one, run `obsidian-powertool gather
 <topic>` to read what I wrote about it. `obsidian-powertool find <topic>`
 lists the notes and the section of each that says most, and
 `obsidian-powertool show "<note>#<heading>"` prints one section.
-`obsidian-powertool summary` says who I am and what the vault covers.
+`obsidian-powertool summary` says who I am and what the vault covers, and
+which languages my notes are written in. The search compares words: when I
+ask in another language than a note's, or in other words, add the topic in
+those words with `--also "<wording>"`.
 ```
 
 ## As an MCP server
@@ -201,9 +204,26 @@ words of a question (`what`, `how`, `do`, `about`, `notes`...) are not
 searched, unless the topic is nothing else, and a typed plural also finds
 its singular.
 
-The search compares words, not meanings. A note written in Czech is not
-found by an English word it does not hold; give such a note an alias in the
-other language, or let the agent search in the note's language.
+The search compares words, not meanings: a note written in Czech is not
+found by an English word it does not hold. An agent knows the other words, so
+`find` and `gather` take the topic in other wordings as well:
+
+```sh
+obsidian-powertool gather leader election --also "volba koordinátora" --also "bully algorithm"
+```
+
+Each wording is searched for on its own, and a note is found by the one it
+holds most of, so the Czech note is not held to the English words too. So
+that the agent knows which words to add, the summary says which languages
+the notes are written in:
+
+```
+written in: Czech 40, English 25
+```
+
+A note's language is told by the small words every text is full of, such as
+`the` and `and`, for the languages the tool knows; a note too short to tell
+is not counted, and neither is code.
 
 ## Reading less
 

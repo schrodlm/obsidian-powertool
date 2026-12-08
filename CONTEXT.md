@@ -150,6 +150,12 @@ The words a search or a gathering is about, as typed. The words of a question
 around them, such as "what do I know about", are not part of it.
 _Avoid_: query (a query is the whole question), keywords, search term
 
+**Wording**:
+The topic said one way. A search or a gathering may be given several, in
+other words or in the language the notes are written in, and matches a note
+by the wording it holds most of.
+_Avoid_: synonym (a wording may be a translation), alias (an alias names a note), variant
+
 **Section**:
 A heading of a note with everything below it, up to the next heading of its
 level or above. The text above a note's first heading is a section without a
