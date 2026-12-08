@@ -38,7 +38,7 @@ jobs:
         # Only committed files go in: the test run left its caches in the folder.
         run: |
           mkdir bundle
-          cp mcpb/manifest.json pyproject.toml README.md bundle/
+          cp mcpb/manifest.json pyproject.toml README.md LICENSE bundle/
           git archive HEAD obsidian_powertool | tar -x -C bundle
           npx --yes @anthropic-ai/mcpb@2.1.2 pack bundle obsidian-powertool.mcpb
 
