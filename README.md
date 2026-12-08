@@ -13,13 +13,36 @@ Two things for an Obsidian vault, in one command:
 
 You keep writing in Obsidian. Nothing here needs the Obsidian app running.
 
-The tool was called `obsidian-md-converter` before version 0.4.0. That command
-still works, with the options it had, and tells you its new name. When you
-move to the new one: `--validate` became the `check` command, a run without it
-became `publish`, and both read `.obsidian-powertool.yaml` from the folder you
-run them in, so a config file with that name in the vault's root needs no
-`--config`. The pre-commit hook runs `check`; keep its `args` only while your
-config file has another name.
+## Start here
+
+**In Claude Desktop.** Download `obsidian-powertool.mcpb` from the
+[latest release](https://github.com/schrodlm/obsidian-powertool/releases/latest),
+double-click it, and choose the folder of your vault when asked. Then ask
+Claude something your notes answer. Installed this way, Claude can read your
+notes and cannot change them. The first start needs an internet connection.
+
+**In Claude Code**, with [uv](https://docs.astral.sh/uv/) installed:
+
+```sh
+claude mcp add vault -- uvx obsidian-powertool mcp
+```
+
+**In any other program that takes MCP servers**, add this to its list of
+servers:
+
+```json
+{"mcpServers": {"vault": {"command": "uvx", "args": ["obsidian-powertool", "mcp"]}}}
+```
+
+**On the command line**, to publish a vault or to ask it yourself:
+
+```sh
+pip install obsidian-powertool
+obsidian-powertool summary
+```
+
+With one vault on the computer there is nothing to set: it is found through
+Obsidian. With several, see [Which vault](#which-vault).
 
 ## Contents
 
@@ -39,11 +62,21 @@ config file has another name.
 You need Python 3.10 or newer.
 
 ```sh
-pip install git+https://github.com/schrodlm/obsidian-powertool
+pip install obsidian-powertool
 ```
 
-This installs the `obsidian-powertool` command. To pin a release, add it to
-the address, for example `...obsidian-powertool@v0.4.0`.
+This installs the `obsidian-powertool` command. With
+[uv](https://docs.astral.sh/uv/), `uv tool install obsidian-powertool` does
+the same and keeps it apart from your other Python packages, and `uvx
+obsidian-powertool` runs it without installing anything first.
+
+The tool was called `obsidian-md-converter` before version 0.4.0. That command
+still works, with the options it had, and tells you its new name. When you
+move to the new one: `--validate` became the `check` command, a run without it
+became `publish`, and both read `.obsidian-powertool.yaml` from the folder you
+run them in, so a config file with that name in the vault's root needs no
+`--config`. The pre-commit hook runs `check`; keep its `args` only while your
+config file has another name.
 
 ## Asking the vault
 
@@ -93,8 +126,10 @@ where none is. Neither can replace or remove a character that is there.
 
 The vault named by `--vault`, else the vault the command runs inside (the
 nearest folder with `.obsidian` in it), else the one the `OBSIDIAN_VAULT`
-environment variable names. Set the variable once, and the commands work from
-any folder, which is where an agent usually is.
+environment variable names, else the vault Obsidian has opened on this
+computer when it is the only one. So with one vault there is nothing to set.
+With several, set the variable once, and the commands work from any folder,
+which is where an agent usually is.
 
 ### Telling your agent
 
@@ -115,32 +150,23 @@ lists the notes and the section of each that says most, and
 Many programs give their agent tools through servers of the Model Context
 Protocol (MCP), and for an agent without a shell, such as one in a desktop
 chat application, that is the only way to a vault. `obsidian-powertool mcp`
-is such a server: the program the agent runs in starts it, and every command
+is such a server: the program the agent runs in starts it, and every query
 of this chapter becomes a tool the agent can call, named as the command, with
 arguments named after its options.
 
-Most programs are told about a server in a JSON file of theirs:
+[Start here](#start-here) shows how to add the server to a program. `uvx`
+fetches `obsidian-powertool` the first time and runs it, so nothing has to be
+installed first but uv itself. Where it is installed already, `"command":
+"obsidian-powertool", "args": ["mcp"]` starts the same server.
 
-```json
-{
-  "mcpServers": {
-    "vault": {
-      "command": "obsidian-powertool",
-      "args": ["mcp", "--vault", "/home/me/vault"]
-    }
-  }
-}
-```
-
-In Claude Code it is one command:
-
-```sh
-claude mcp add vault -- obsidian-powertool mcp --vault ~/vault
-```
+With several vaults on the computer, add `--vault` and the folder: `"args":
+["obsidian-powertool", "mcp", "--vault", "/home/me/vault"]`.
 
 A desktop application may not look for commands where your shell does. If it
-cannot start the server, give it the whole path that `which
-obsidian-powertool` prints.
+cannot start the server, give it the whole path that `which uvx` prints.
+
+The Claude Desktop extension holds the program's code, has the application
+fetch what it depends on, and serves only the tools that read.
 
 A tool returns the lines its command prints. The server also sends
 instructions on when to use which tool; a program that passes them on to its
@@ -148,11 +174,12 @@ agent needs no paragraph like the one in "Telling your agent". The vault is
 read anew for every call: what you write in Obsidian while the agent works is
 in its next answer.
 
-With `--read-only` the server has no `set`, `append` and `create`, and the
-agent can only read. Without it, the program you use still decides whether the
-agent may call a tool unasked; the server marks which tools only read.
+The server only reads. Started with `--write` it also has `set`, `append` and
+`create`, so the agent can add to your notes; the program you use still
+decides whether the agent may call a tool unasked, and the server marks which
+tools only read.
 
-The server needs nothing installed beyond `obsidian-powertool` itself. It
+The server depends on nothing beyond `obsidian-powertool` itself. It
 speaks the protocol as programs spoke it until 2025, opening with a
 handshake, and as revision 2026-07-28 defines it, without one.
 
@@ -270,7 +297,8 @@ after the other.
 matches in order: a short note whole, a long one as what its best section
 says itself, without the deeper sections, and a long note named for the
 topic whole when it fits. It prints up to the number of words you give, 1500
-without `--max-words`: a match too long for what is left is skipped and
+without `--max-words`: a short note that no longer fits whole gives its best
+section instead, a match still too long for what is left is skipped and
 listed below as not gathered, and shorter ones after it are still taken. The
 best match is printed even when it alone is longer. Notes that hold only the
 common words of the topic are left out.
@@ -543,7 +571,7 @@ obsidian-powertool show NOTE[#HEADING|#^BLOCK] [--no-text] [--outline]
 obsidian-powertool set NOTE FIELD=VALUE
 obsidian-powertool append NOTE[#HEADING] TEXT
 obsidian-powertool create PATH [TEXT] [--tag TAG]... [--field FIELD=VALUE]...
-obsidian-powertool mcp [--vault DIR] [--read-only]
+obsidian-powertool mcp [--vault DIR] [--write]
 ```
 
 `SELECTION` is any of `--tag TAG`, `--where FIELD[=VALUE]`, `--folder DIR`,
@@ -552,7 +580,7 @@ each but `mcp` takes `--json`.
 
 | Option | Does |
 |---|---|
-| `--vault DIR` | the vault to ask; without it, the vault the command runs in, else `$OBSIDIAN_VAULT` |
+| `--vault DIR` | the vault to ask; without it, the vault the command runs in, else `$OBSIDIAN_VAULT`, else the only vault Obsidian has opened |
 | `--json` | print the answer as JSON |
 | `--tag TAG` | only notes with the tag or one nested below it; repeat to require several |
 | `--where FIELD=VALUE` | only notes whose field says so; `FIELD=` for unset, `FIELD` for set to anything |
@@ -566,7 +594,7 @@ each but `mcp` takes `--json`.
 | `--no-text` | `show` leaves the note's text out |
 | `--outline` | `show` lists the note's sections and how long each is |
 | `--tag TAG`, `--field FIELD=VALUE` | on `create`, a tag and a field of the new note's front matter |
-| `--read-only` | `mcp` serves no tool that writes |
+| `--write` | `mcp` also serves the tools that write: `set`, `append` and `create` |
 
 `NOTE` is a note's path, name or alias. When several notes share the name,
 give the path. `set NOTE FIELD=` removes the field. A field whose value spans
@@ -602,6 +630,14 @@ not there, or the settings are not valid.
 pip install -e ".[test]"
 pytest
 ```
+
+To release a version, I set it in `pyproject.toml` and in
+`mcpb/manifest.json`, commit, and push a tag of that version, such as
+`v0.5.0`. The release workflow runs the tests, publishes the package to PyPI
+and makes a GitHub release with the Claude Desktop extension attached. PyPI
+accepts the upload because the project there names this repository's release
+workflow, and its environment `pypi`, as its trusted publisher; no password
+is kept anywhere.
 
 The design is written down in the repository:
 - [CONTEXT.md](CONTEXT.md): the project's vocabulary, such as note, mapping,
