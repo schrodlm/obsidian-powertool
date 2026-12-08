@@ -301,7 +301,7 @@ class TestRefusals:
 
     @pytest.mark.parametrize("arguments, refusal", [
         ({}, "'find' needs the argument 'topic'."),
-        ({"topic": "raft", "max": 3}, "'find' takes no argument 'max'. It takes: topic, limit, tags, where, folder, changed, orphans."),
+        ({"topic": "raft", "max": 3}, "'find' takes no argument 'max'. It takes: topic, also, limit, tags, where, folder, changed, orphans."),
         ({"topic": 3}, "The argument 'topic' of 'find' has to be a text, without control characters."),
         ({"topic": "raft", "limit": 0}, "The argument 'limit' of 'find' has to be a whole number, at least 1."),
         ({"topic": "raft", "limit": True}, "The argument 'limit' of 'find' has to be a whole number, at least 1."),

@@ -25,6 +25,7 @@ examples:
   obsidian-powertool summary
   obsidian-powertool find leader election --limit 5
   obsidian-powertool gather leader election --max-words 800
+  obsidian-powertool gather leader election --also "volba koordinatora"    (the topic in the notes' language)
   obsidian-powertool notes --tag embedded --where state=shaky
   obsidian-powertool notes --folder notes --where state=      (notes that do not set the field)
   obsidian-powertool notes --changed 7d --newest              (what was worked on this week)
@@ -109,12 +110,12 @@ def _tasks(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace)
 
 
 def _find(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
-    result = search(vault, _selection(arguments).of(vault), ' '.join(arguments.words), arguments.limit)
+    result = search(vault, _selection(arguments).of(vault), ' '.join(arguments.words), arguments.limit, arguments.also)
     return rendering.as_json(rendering.search_data(result)) if arguments.json else rendering.search_text(result, settings.fields)
 
 
 def _gather(vault: Vault, settings: QuerySettings, arguments: argparse.Namespace) -> str:
-    gathered = gather(vault, _selection(arguments).of(vault), ' '.join(arguments.words), arguments.max_words)
+    gathered = gather(vault, _selection(arguments).of(vault), ' '.join(arguments.words), arguments.max_words, arguments.also)
     if arguments.json:
         return rendering.as_json(rendering.gathered_data(gathered))
     return rendering.gathered_text(gathered, settings.fields)
@@ -203,6 +204,11 @@ def add_commands(commands: argparse._SubParsersAction):
                            help="Only notes changed within a span of time, '24h', '7d' or '2w', or since a day, '2026-12-01'")
     selecting.add_argument('--orphans', action='store_true', help='Only notes that no other note links to')
 
+    wordings = argparse.ArgumentParser(add_help=False)
+    wordings.add_argument('--also', action='append', default=[], metavar='WORDING',
+                          help="The topic in other words, or in the language the notes are written in; a note is "
+                               "found by the wording it holds most of; repeat for several")
+
     def command(name: str, handler, parents: list, description: str, prints_notes: bool) -> argparse.ArgumentParser:
         added = commands.add_parser(name, parents=[everywhere, *parents], help=description, description=description,
                                     epilog=_EXAMPLES + (_NOTE_LINE if prints_notes else ''),
@@ -218,11 +224,11 @@ def add_commands(commands: argparse._SubParsersAction):
             'whose links are read', prints_notes=False)
     tasks = command('tasks', _tasks, [selecting], 'The open tasks, `- [ ] text`, of the notes', prints_notes=False)
     tasks.add_argument('--all', action='store_true', help='Also the tasks that are done or have another status')
-    find = command('find', _find, [selecting], 'The notes relevant to a topic, best first, and the notes linked with them', prints_notes=True)
+    find = command('find', _find, [selecting, wordings], 'The notes relevant to a topic, best first, and the notes linked with them', prints_notes=True)
     find.add_argument('words', nargs='+', metavar='WORD', help='What the notes should be about')
     find.add_argument('--limit', type=_count, default=DEFAULT_LIMIT, metavar='N',
                       help=f'How many notes to show (default: {DEFAULT_LIMIT})')
-    gathering = command('gather', _gather, [selecting],
+    gathering = command('gather', _gather, [selecting, wordings],
                         'What the notes say about a topic: the text of the best notes and sections, within a number of words',
                         prints_notes=True)
     gathering.add_argument('words', nargs='+', metavar='WORD', help='What the notes should be about')
