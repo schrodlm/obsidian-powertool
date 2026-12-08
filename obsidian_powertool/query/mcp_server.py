@@ -592,7 +592,7 @@ def add_command(commands: argparse._SubParsersAction):
                    'commands that write become tools the agent calls')
     added = commands.add_parser('mcp', help=description, description=description)
     added.add_argument('--vault', metavar='DIR',
-                       help=f'The vault to serve (default: the vault the command runs in, else ${VAULT_VARIABLE})')
+                       help=f'The vault to serve (default: the vault the command runs in, else ${VAULT_VARIABLE}, else the only vault Obsidian has opened)')
     added.add_argument('--read-only', action='store_true',
                        help="Leave out the tools that write: 'set', 'append' and 'create'")
     added.set_defaults(run=run)
