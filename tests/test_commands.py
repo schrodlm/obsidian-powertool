@@ -482,6 +482,8 @@ class TestCreate:
     def test_a_field_without_a_value_is_refused(self, ask_linked):
         with pytest.raises(VaultError, match="Give a new note's field a value, as 'state=new': 'state='"):
             ask_linked("create", "Zab", "x", "--field", "state=")
+        with pytest.raises(VaultError, match="Give a new note's field a value, as 'state=new': 'state'"):
+            ask_linked("create", "Zab", "x", "--field", "state")
 
     def test_the_created_note_as_json_names_its_path_and_who_linked_it(self, ask_linked):
         assert json.loads(ask_linked("create", "notes/Paxos", "x", "--json")) == {
