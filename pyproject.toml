@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "obsidian-powertool"
 version = "0.4.0"
 description = "Publish an Obsidian vault to a static site, and let an AI agent ask the vault what its notes say."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ["PyYAML>=6.0", "anyascii>=0.3"]
 keywords = ["obsidian", "markdown", "mcp", "static-site", "knowledge-base"]
