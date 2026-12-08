@@ -127,6 +127,9 @@ class TestFind:
     def test_no_match_says_so(self, ask):
         assert ask("find", "paxos") == "No notes match."
 
+    def test_another_wording_of_the_topic_finds_the_notes_that_use_it(self, ask):
+        assert ask("find", "paxos", "--also", "raft").splitlines()[0].startswith("notes/RAFT.md")
+
     def test_a_search_as_json_lists_the_matches_and_the_linked_notes(self, ask):
         result = json.loads(ask("find", "raft", "--json"))
         assert result["total"] == 1
@@ -261,6 +264,10 @@ class TestGather:
 
     def test_no_match_says_so(self, ask_sectioned):
         assert ask_sectioned("gather", "paxos") == "No notes match."
+
+    def test_another_wording_of_the_topic_gathers_the_notes_that_use_it(self, ask_sectioned):
+        lines = ask_sectioned("gather", "paxos", "--also", "append only").splitlines()
+        assert lines[0] == "=== notes/RAFT.md  [distributed]  18 words  the whole note"
 
     def test_contributions_as_json_carry_their_text_and_the_words_in_all(self, ask_sectioned):
         gathered = json.loads(ask_sectioned("gather", "consensus", "--json"))

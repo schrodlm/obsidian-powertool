@@ -159,3 +159,30 @@ class TestNeighbours:
         vault = read_vault({"notes/raft.md": "[[day]]", "logs/day.md": "x"})
         chosen = [note for note in vault.notes if note.path.parts[0] == "notes"]
         assert [neighbour.note.name for neighbour in search(vault, chosen, "raft", 10).neighbours] == ["day"]
+
+
+class TestOtherWordings:
+    def test_a_note_found_by_one_wording_is_not_held_to_the_words_of_the_others(self, read_vault):
+        vault = read_vault({"notes/volba.md": "volba koordinatora", "notes/election.md": "leader election"})
+        assert names(find(vault, "leader election")) == ["election"]
+        result = search(vault, vault.notes, "leader election", 10, ["volba koordinatora"])
+        assert {match.note.name: match.share_of_topic for match in result.matches} == {"volba": 1.0, "election": 1.0}
+
+    def test_a_note_that_holds_several_wordings_whole_is_listed_once_by_the_one_it_scores_more_with(self, read_vault):
+        vault = read_vault({"notes/both.md": "Leader election, in Czech volba koordinatora.", "notes/other.md": "x"})
+        result = search(vault, vault.notes, "election", 10, ["volba koordinatora", "election"])
+        assert names(result) == ["both"]
+        assert result.total == 1
+        assert result.matches[0].found == ("volba", "koordinatora")
+
+    def test_a_note_is_matched_by_the_wording_it_holds_whole_before_one_it_scores_more_with_in_part(self, read_vault):
+        vault = read_vault({"notes/Elections.md": "Volby rozhoduje vetsina.", "notes/Raft.md": "Raft elections."})
+        match = next(match for match in search(vault, vault.notes, "volby", 10, ["raft elections"]).matches if match.note.name == "Elections")
+        assert match.found == ("volby",)
+        assert match.share_of_topic == 1.0
+
+    def test_the_excerpt_holds_the_words_of_the_wording_that_found_the_note(self, read_vault):
+        vault = read_vault({"notes/a.md": "# A\nNothing on the topic.\n\n## Volba\nKoordinatora voli proces.\n"})
+        match = search(vault, vault.notes, "leader election", 10, ["volba koordinatora"]).matches[0]
+        assert match.section.heading == "Volba"
+        assert match.excerpt == "Koordinatora voli proces."
