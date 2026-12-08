@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "obsidian-powertool"
+version = "0.4.0"
+description = "Publish an Obsidian vault to a static site, and let an AI agent ask the vault what its notes say."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6.0", "anyascii>=0.3"]
+keywords = ["obsidian", "markdown", "mcp", "static-site", "knowledge-base"]
+
+[project.optional-dependencies]
+test = ["pytest>=7.0"]
+
+[project.scripts]
+obsidian-powertool = "obsidian_powertool.cli:main"
+# Hooks and scripts written for the tool's former name keep running.
+obsidian-md-converter = "obsidian_powertool.cli:former_main"
+
+[project.urls]
+Repository = "https://github.com/schrodlm/obsidian-powertool"
+Issues = "https://github.com/schrodlm/obsidian-powertool/issues"
+
+[tool.setuptools.packages.find]
+include = ["obsidian_powertool*"]
