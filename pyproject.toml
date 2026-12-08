@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "obsidian-powertool"
-version = "0.4.0"
+version = "0.5.0"
 description = "Publish an Obsidian vault to a static site, and let an AI agent ask the vault what its notes say."
 readme = "README.md"
 license = "MIT"
