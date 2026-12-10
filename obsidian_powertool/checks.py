@@ -76,6 +76,7 @@ def checks_for(config: Config, processor: Processor) -> list[Check]:
         UnnamablePage(processor),
         MissingImage(),
         MissingHeading(),
+        ForbiddenLink(),
         DataviewQuery(),
     ]
 
@@ -216,6 +217,19 @@ class MissingHeading(NoteCheck):
         if target is None or not link.heading or target.anchors.anchor_for(link.heading) is not None:
             return None
         return f"[[{link.raw}]] names heading '{link.heading}', which '{link.note}' does not have; linking to the page"
+
+
+class ForbiddenLink(NoteCheck):
+    """A published note that names a note held back by a `never_publish` rule with `links: error`."""
+    severity = Severity.ERROR
+
+    def find_in(self, note: IndexedNote, index: NoteIndex) -> Iterator[Problem]:
+        for link in note.forbidden_links:
+            # A name without a folder means the published note of that name, when there is one.
+            if link.by_name_alone and index.find(link.note.stem) is not None:
+                continue
+            yield Problem(self, f"'{link.written}' names '{link.note}', which is held back and may not be linked; remove it",
+                          note.source, link.line)
 
 
 class DataviewQuery(NoteCheck):

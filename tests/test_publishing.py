@@ -1,7 +1,11 @@
 """Which notes are published: every note but a draft and a placeholder."""
 
+from pathlib import Path
+
 from obsidian_powertool.front_matter import FrontMatter
-from obsidian_powertool.publishing import is_draft, is_placeholder, is_published
+from obsidian_powertool.publishing import DRAFT, is_draft, is_placeholder, is_published
+
+NOTE = Path("/vault/notes/Hello.md")
 
 
 class TestDraft:
@@ -25,8 +29,8 @@ class TestPlaceholder:
 
 class TestPublished:
     def test_a_note_with_text_that_is_no_draft_is_published(self):
-        assert is_published("---\ntags: [a]\n---\nText")
+        assert is_published(NOTE, "---\ntags: [a]\n---\nText", (DRAFT,))
 
     def test_a_draft_and_a_placeholder_are_not(self):
-        assert not is_published("---\ndraft: true\n---\nText")
-        assert not is_published("---\ntags: [a]\n---\n")
+        assert not is_published(NOTE, "---\ndraft: true\n---\nText", (DRAFT,))
+        assert not is_published(NOTE, "---\ntags: [a]\n---\n", (DRAFT,))
