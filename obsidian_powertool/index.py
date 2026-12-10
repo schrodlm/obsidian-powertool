@@ -12,7 +12,8 @@ from obsidian_powertool.mapping import Mapping, most_specific_folder
 from obsidian_powertool.naming import slugify
 from obsidian_powertool.paths import ObsidianPath
 from obsidian_powertool.processors import Processor
-from obsidian_powertool.publishing import is_published
+from obsidian_powertool.forbidden_links import ForbiddenLink, UnlinkableNotes
+from obsidian_powertool.publishing import LinkPolicy, is_held_back, is_published
 from obsidian_powertool import scanning
 from obsidian_powertool.scanning import Embed, MarkdownImage, WikiLink
 
@@ -58,6 +59,8 @@ class IndexedNote:
     images: list[ImageReference]
     # The line of each Dataview query, which the page leaves out.
     dataview_lines: list[int] = field(default_factory=list)
+    # Where the note names a held-back note that may not be linked.
+    forbidden_links: list[ForbiddenLink] = field(default_factory=list)
 
     def page_path(self, processor: Processor) -> Path:
         """
@@ -122,6 +125,7 @@ def build_index(config: Config, processor: Processor) -> NoteIndex:
     unreadable = {}
     folders = []
     mapped = [source for mapping in config.source_mappings for source in mapping.sources]
+    unlinkable = _unlinkable_notes(config)
 
     for mapping in config.source_mappings:
         mapping : Mapping
@@ -139,13 +143,32 @@ def build_index(config: Config, processor: Processor) -> NoteIndex:
                 except Exception as e:
                     unreadable[md_file] = str(e)
                     continue
-                if is_published(content):
-                    notes.append(_index_note(md_file, content, mapping, config, processor))
+                if is_published(md_file, content, config.never_publish):
+                    notes.append(_index_note(md_file, content, mapping, config, processor, unlinkable))
 
     return NoteIndex(notes, unreadable, folders)
 
 
-def _index_note(md_file: Path, content: str, mapping: Mapping, config: Config, processor: Processor) -> IndexedNote:
+def _unlinkable_notes(config: Config) -> UnlinkableNotes:
+    """
+    Every note of the vault, mapped or not, held back by a rule whose links are an error. The vault is walked only
+    when the config has such a rule.
+    """
+    rules = tuple(rule for rule in config.never_publish if rule.links is LinkPolicy.ERROR)
+    held_back = []
+    for md_file in sorted(config.obsidian_root.rglob("*.md")) if rules else []:
+        try:
+            content = md_file.read_text(encoding='utf-8')
+        except (OSError, UnicodeDecodeError):
+            # A folder rule needs no content, so an unreadable note below such a folder is still held back.
+            content = ''
+        if is_held_back(md_file, content, rules):
+            held_back.append(md_file)
+    return UnlinkableNotes(config.obsidian_root, held_back)
+
+
+def _index_note(md_file: Path, content: str, mapping: Mapping, config: Config, processor: Processor,
+                unlinkable: UnlinkableNotes) -> IndexedNote:
     scanned = scanning.scan(content)
     fm = read_front_matter(content)
     return IndexedNote(
@@ -157,6 +180,7 @@ def _index_note(md_file: Path, content: str, mapping: Mapping, config: Config, p
         links=scanned.links,
         images=_images([*scanned.embeds, *scanned.markdown_images], config),
         dataview_lines=[block.span.line for block in scanned.dataview_blocks],
+        forbidden_links=unlinkable.links_in(content),
     )
 
 

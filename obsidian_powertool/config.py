@@ -5,6 +5,7 @@ from obsidian_powertool.paths import ObsidianPath, OutputPath
 from obsidian_powertool.errors import ConfigError
 from obsidian_powertool.utils import nested_get
 from obsidian_powertool.mapping import Mapping
+from obsidian_powertool.publishing import DRAFT, FolderRule, NeverPublishRule, never_publish_rule
 
 # The config file a vault keeps in its root: found there without being named, by a publish run from the vault and by
 # every query.
@@ -82,6 +83,11 @@ class Config:
         for yaml_mapping in self._raw_config.get('source_mappings') or []:
             self.source_mappings.add(Mapping.from_yaml(yaml_mapping))
 
+        # --- Notes held back from the site (optional) ---
+        rules = self._raw_config.get('never_publish') or []
+        if not isinstance(rules, list):
+            raise ConfigError("'never_publish' must be a list of rules.")
+        self.never_publish: tuple[NeverPublishRule, ...] = (DRAFT, *(never_publish_rule(rule) for rule in rules))
 
         # --- Processor ---
         # Which site the pages are written for, and its options; processor_for() reads them, Config doesn't need to.
@@ -122,6 +128,20 @@ class Config:
                 f"Several mappings publish into {', '.join(shared)}; give each site folder one mapping, "
                 "listing its vault folders as 'sources: [<folder>, <folder>]'."
             )
+
+        for rule in self.never_publish:
+            if not isinstance(rule, FolderRule):
+                continue
+            # A misspelt folder would hold nothing back, and say nothing.
+            if not Path(rule.folder).is_dir():
+                raise ConfigError(f"'never_publish' names the folder {rule.folder}, which the vault does not have.")
+            for mapping in self.source_mappings:
+                for source in mapping.sources:
+                    if Path(source).is_relative_to(Path(rule.folder)):
+                        raise ConfigError(
+                            f"The mapping into {mapping.destination} publishes {source}, which 'never_publish' holds back. "
+                            "Remove the mapping's folder or the rule."
+                        )
 
         if nested_get(self._raw_config, 'links', 'url_format') is not None:
             raise ConfigError(
