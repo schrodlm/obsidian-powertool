@@ -96,8 +96,18 @@ class TestFileNames:
     def test_a_longer_file_name_that_ends_with_the_notes_is_another_file(self):
         assert links_in("[a](Floorplan.md) [b](my-plan.md) [c](plan.mdx)\n", "private/Plan.md") == []
 
-    def test_a_link_to_the_web_that_ends_with_the_notes_file_name_is_found_too(self):
-        assert links_in("[x](https://example.com/Plan.md)\n", "private/Plan.md") == [(1, "private/Plan.md", True)]
+    @pytest.mark.parametrize("written", [
+        "[x](https://example.com/Plan.md)", "see `panel/scripts/Plan.md`", "[[docs/Plan]]", "[x](../docs/Plan.md)",
+    ])
+    def test_the_name_behind_another_folder_is_another_file(self, written):
+        assert links_in(f"{written}\n", "private/Plan.md") == []
+
+    @pytest.mark.parametrize("written", ["[x](./Plan.md)", "[x](../../Plan.md)", "see `Plan.md`", "path=Plan.md"])
+    def test_the_name_behind_no_folder_of_its_own_is_by_name_alone(self, written):
+        assert links_in(f"{written}\n", "private/Plan.md") == [(1, "private/Plan.md", True)]
+
+    def test_a_note_at_the_top_of_the_vault_is_named_only_without_a_folder(self):
+        assert links_in("[[Plan]] and [x](docs/Plan.md)\n", "Plan.md") == [(1, "Plan.md", True)]
 
     def test_one_place_is_reported_once(self):
         assert links_in("[[Secret plan.md]]\n") == [(1, "private/Secret plan.md", True)]
