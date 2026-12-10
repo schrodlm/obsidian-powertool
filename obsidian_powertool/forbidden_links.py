@@ -18,6 +18,8 @@ _LINK_TARGET_RE = re.compile(
     r'\]\(\s*<([^>\n]*)>|\]\(\s*([^)\s]*)|^\s*\[[^\]\n]+\]:\s*<?([^>\s]+)|(?:href|src)\s*=\s*["\']([^"\'\n]*)',
     re.MULTILINE | re.IGNORECASE,
 )
+# What a path written in a line of text cannot start behind: 'see `docs/plan.md`' starts at 'docs'.
+_FOLDER_START_RE = re.compile(r'[\s(<\["\'`=:]')
 # A backslash that only keeps Markdown from reading the next character: 'Secret\_plan'.
 _MARKDOWN_ESCAPE_RE = re.compile(r'\\([!-.:-@\[\]^_`{-~])')
 _PATH_SEPARATORS_RE = re.compile(r'[/\\]+')
@@ -91,16 +93,24 @@ class UnlinkableNotes:
 
     def _named(self, name: str, written: str) -> tuple[PurePosixPath | None, bool]:
         """
-        The note of this name, and whether `written`, the text that ends with the name, gives it without its folder.
-        Both are in the form `_key` gives, with '/' between folders.
+        The note of this name that `written`, the text that ends with the name, means, and whether it gives the
+        name without a folder. Behind a folder that is not the note's own, the name is another file's. Both
+        arguments are in the form `_key` gives, with '/' between folders.
 
-        Examples: ('plan', 'plan') -> ('private/Plan.md', True), ('plan', '../private/plan') -> ('private/Plan.md', False)
+        Examples, for the note 'private/Plan.md':
+            ('plan', 'see ../plan') -> (the note, True)
+            ('plan', '../private/plan') -> (the note, False)
+            ('plan', 'docs/plan') -> (None, False)
         """
         notes = self._by_name.get(name, [])
         for note in notes:
             if note.parent.name and written.endswith(f"{_key(note.parent.name)}/{name}"):
                 return note, False
-        return (notes[0], True) if notes else (None, False)
+        before = written[:len(written) - len(name)]
+        folder = _FOLDER_START_RE.split(before[:-1].rsplit('/', 1)[-1])[-1] if before.endswith('/') else ''
+        if notes and folder in ('', '.', '..'):
+            return notes[0], True
+        return None, False
 
 
 def _key(text: str) -> str:
