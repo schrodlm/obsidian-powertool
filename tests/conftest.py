@@ -61,6 +61,7 @@ def convert(tmp_path):
         urls: vault folder -> the url its mapping starts its addresses with
         processor: the config's processor section; Jekyll with the 'note' layout by default
         existing_site: files already in the site before the run (site path -> content)
+        never_publish: the config's never_publish rules
     """
 
     def run(
@@ -73,6 +74,7 @@ def convert(tmp_path):
         existing_site: dict[str, str | bytes] | None = None,
         urls: dict[str, str] | None = None,
         processor: dict | None = None,
+        never_publish: list[dict] | None = None,
     ) -> ConvertedSite:
         vault_root = tmp_path / "vault"
         site_root = tmp_path / "site"
@@ -99,6 +101,7 @@ def convert(tmp_path):
             ],
             "images": {"source_dir": "assets/images", "destination_dir": "assets/img"},
             "processor": processor or {"type": "jekyll", "default_layout": "note"},
+            "never_publish": never_publish or [],
         }))
         config = Config(config_path=config_file, validate_only=validate or None, force_create=force or None, fix_source=fix or None)
         problems, _ = run_conversion(config)
