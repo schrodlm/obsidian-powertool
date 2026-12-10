@@ -244,7 +244,7 @@ committed. In the vault's `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/schrodlm/obsidian-powertool
-    rev: v0.6.0
+    rev: v0.6.1
     hooks:
       - id: obsidian-validate
 ```

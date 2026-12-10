@@ -2,7 +2,7 @@
   "manifest_version": "0.4",
   "name": "obsidian-powertool",
   "display_name": "Obsidian Powertool",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Lets Claude find what your Obsidian notes say about a topic and read only the notes that matter.",
   "long_description": "Claude finds the notes and sections of your vault that matter for a question and reads only those, so its answers start from what you have already written. It can also list what you changed lately, the notes you link but have not written, and your open tasks. This extension only reads: it never changes a note. Obsidian does not need to be running.",
   "author": {
