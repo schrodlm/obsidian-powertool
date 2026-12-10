@@ -355,6 +355,70 @@ class TestDrafts:
         assert site.has("_notes/quoted.md")
 
 
+class TestNeverPublish:
+    """A note a `never_publish` rule holds back is not published; a link to it is text or stops the run, as the rule says."""
+
+    def test_a_note_held_back_by_its_tag_is_not_published_and_links_to_it_are_text(self, convert):
+        site = convert({
+            "notes/Printer.md": "---\ntags: [work]\n---\nInternal\n",
+            "notes/Hello.md": "See [[Printer]].\n",
+        }, never_publish=[{"front_matter": {"tags": "work"}, "links": "text"}])
+        assert site.errors == []
+        assert not site.has("_notes/printer.md")
+        assert "See Printer." in site.page("_notes/hello.md")
+
+    def test_a_folder_held_back_inside_a_mapped_folder_is_not_published(self, convert):
+        site = convert({
+            "notes/private/Plan.md": "Internal\n",
+            "notes/Hello.md": "Public\n",
+        }, never_publish=[{"folder": "notes/private", "links": "text"}])
+        assert site.errors == []
+        assert not site.has("_notes/private/plan.md")
+        assert site.has("_notes/hello.md")
+
+    def test_a_link_to_a_note_whose_rule_makes_links_an_error_stops_the_run(self, convert):
+        site = convert({
+            "private/Plan.md": "Internal\n",
+            "notes/Hello.md": "See [[Plan]].\n",
+        }, never_publish=[{"folder": "private", "links": "error"}], existing_site={"_notes/old.md": "Old\n"})
+        assert site.errors == [
+            "notes/Hello.md:1: error: 'See [[Plan]].' names 'private/Plan.md', which is held back and may not be linked; remove it [forbidden-link]",
+        ]
+        assert not site.has("_notes/hello.md")
+        assert site.has("_notes/old.md")
+
+    def test_a_note_held_back_by_its_field_outside_every_mapping_may_not_be_linked_either(self, convert):
+        site = convert({
+            "journal/Plan.md": "---\nsecret: true\n---\nInternal\n",
+            "notes/Hello.md": "See [the plan](../journal/Plan.md).\n",
+        }, never_publish=[{"front_matter": {"secret": True}, "links": "error"}])
+        assert [error.split(": error")[0] for error in site.errors] == ["notes/Hello.md:1"]
+
+    def test_a_held_back_note_may_link_published_notes_and_other_held_back_ones(self, convert):
+        site = convert({
+            "private/Plan.md": "See [[Hello]] and [[Budget]].\n",
+            "private/Budget.md": "Internal\n",
+            "notes/Hello.md": "Public\n",
+        }, never_publish=[{"folder": "private", "links": "error"}])
+        assert site.errors == []
+        assert site.has("_notes/hello.md")
+
+    def test_a_published_note_of_the_same_name_is_linked_and_the_held_back_one_by_its_folder_is_not(self, convert):
+        notes = {"private/Plan.md": "Internal\n", "notes/Plan.md": "Public\n"}
+        rules = [{"folder": "private", "links": "error"}]
+        by_name = convert(notes | {"notes/Hello.md": "See [[Plan]].\n"}, never_publish=rules)
+        assert by_name.errors == []
+        by_folder = convert(notes | {"notes/Hello.md": "See [the plan](../private/Plan.md).\n"}, never_publish=rules)
+        assert [error.split(": error")[0] for error in by_folder.errors] == ["notes/Hello.md:1"]
+
+    def test_the_stricter_of_two_rules_holding_one_note_back_decides_its_links(self, convert):
+        site = convert({
+            "notes/Work In Progress.md": "---\ndraft: true\n---\nNot ready\n",
+            "notes/Hello.md": "See [[Work In Progress]].\n",
+        }, never_publish=[{"front_matter": {"draft": True}, "links": "error"}])
+        assert [error.split(": error")[0] for error in site.errors] == ["notes/Hello.md:1"]
+
+
 class TestUnusableNames:
     """A note whose name has nothing to build a URL from fails, naming the file; names in other scripts are transliterated."""
 

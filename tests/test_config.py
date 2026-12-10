@@ -5,6 +5,7 @@ from pathlib import Path
 
 from obsidian_powertool.config import Config, DEFAULT_CONFIG_PATH
 from obsidian_powertool.errors import ConfigError
+from obsidian_powertool.publishing import DRAFT, LinkPolicy
 
 
 @pytest.fixture
@@ -369,6 +370,62 @@ front_matter:
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+class TestNeverPublish:
+    def test_a_draft_is_the_only_rule_without_the_section(self, minimal_yaml):
+        assert Config(config_path=minimal_yaml).never_publish == (DRAFT,)
+
+    def test_the_configs_rules_are_added_to_the_draft_rule(self, minimal_yaml, tmp_dirs):
+        obsidian, _ = tmp_dirs
+        (obsidian / "private").mkdir()
+        minimal_yaml.write_text(minimal_yaml.read_text() + """\
+never_publish:
+  - folder: private
+    links: error
+  - front_matter: {tags: work}
+    links: text
+""")
+        draft, folder, tag = Config(config_path=minimal_yaml).never_publish
+        assert draft == DRAFT
+        assert (folder.folder.path, folder.links) == (obsidian / "private", LinkPolicy.ERROR)
+        assert (tag.field, tag.value, tag.links) == ("tags", "work", LinkPolicy.TEXT)
+
+    def test_a_section_that_is_no_list_raises(self, minimal_yaml):
+        minimal_yaml.write_text(minimal_yaml.read_text() + "never_publish:\n  folder: private\n")
+        with pytest.raises(ConfigError, match="never_publish"):
+            Config(config_path=minimal_yaml)
+
+    def test_a_folder_the_vault_does_not_have_raises(self, minimal_yaml):
+        minimal_yaml.write_text(minimal_yaml.read_text() + "never_publish:\n  - folder: Private\n    links: error\n")
+        with pytest.raises(ConfigError, match="does not have"):
+            Config(config_path=minimal_yaml)
+
+    @pytest.mark.parametrize("mapped", ["private", "private/work"])
+    def test_mapping_a_folder_that_is_held_back_raises(self, minimal_yaml, tmp_dirs, mapped):
+        (tmp_dirs[0] / "private").mkdir()
+        minimal_yaml.write_text(minimal_yaml.read_text() + f"""\
+source_mappings:
+  - source: {mapped}
+    destination: _notes
+never_publish:
+  - folder: private
+    links: error
+""")
+        with pytest.raises(ConfigError, match="holds back"):
+            Config(config_path=minimal_yaml)
+
+    def test_mapping_a_folder_above_one_that_is_held_back_is_allowed(self, minimal_yaml, tmp_dirs):
+        (tmp_dirs[0] / "notes" / "private").mkdir(parents=True)
+        minimal_yaml.write_text(minimal_yaml.read_text() + """\
+source_mappings:
+  - source: notes
+    destination: _notes
+never_publish:
+  - folder: notes/private
+    links: error
+""")
+        Config(config_path=minimal_yaml)
+
 
 class TestHelpers:
     def test_resolve_returns_first_non_none(self, minimal_yaml):

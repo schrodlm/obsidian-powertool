@@ -1,15 +1,16 @@
 """Each check on a small index built in memory: no vault on disk, except where --fix rewrites a note."""
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 
 from obsidian_powertool.checks import (
-    Clash, InvalidFrontMatter, MissingFolder, MissingHeading, MissingImage, MissingOutputFolder, TabsInFrontMatter,
+    Clash, ForbiddenLink, InvalidFrontMatter, MissingFolder, MissingHeading, MissingImage, MissingOutputFolder, TabsInFrontMatter,
     UnnamablePage, UnreadableNote, UnusableName, fix, validate,
 )
 from obsidian_powertool.processors import JekyllProcessor
 from obsidian_powertool.headings import HeadingAnchors
+from obsidian_powertool import forbidden_links as forbidden_links_module
 from obsidian_powertool.front_matter import read_front_matter
 from obsidian_powertool.index import ImageReference, IndexedFrontMatter, IndexedNote, MappingFolders, NoteIndex, Page
 from obsidian_powertool.mapping import Mapping
@@ -33,7 +34,8 @@ def mapping(folder: str = "notes") -> Mapping:
 
 
 def indexed_note(name: str, body: str = "", front_matter: str | None = None, folder: str = "notes",
-                 images: list[ImageReference] | None = None) -> IndexedNote:
+                 images: list[ImageReference] | None = None,
+                 forbidden_links: list[forbidden_links_module.ForbiddenLink] | None = None) -> IndexedNote:
     """A published note as the index records it, built from its name, body and front matter."""
     slug = slugify_text(name)
     fm = read_front_matter("" if front_matter is None else f"---\n{front_matter}\n---\n")
@@ -45,6 +47,7 @@ def indexed_note(name: str, body: str = "", front_matter: str | None = None, fol
         anchors=HeadingAnchors(body, JekyllProcessor().anchor_ids),
         links=scan_body(body).links,
         images=images or [],
+        forbidden_links=forbidden_links or [],
     )
 
 
@@ -198,6 +201,29 @@ class TestMissingHeading:
 
     def test_link_to_an_unwritten_note_is_not_checked(self):
         assert find(MissingHeading(), indexed_note("Hello", "See [[Not Written Yet#Part]].\n")) == []
+
+
+class TestForbiddenLink:
+    """A published note that names a held-back note that may not be linked is an error, on the line that names it."""
+
+    @staticmethod
+    def link(by_name_alone: bool) -> forbidden_links_module.ForbiddenLink:
+        return forbidden_links_module.ForbiddenLink(3, "See [[Plan|the plan]].", PurePosixPath("private/Plan.md"), by_name_alone)
+
+    def test_the_place_is_reported_with_what_is_written_there(self):
+        [problem] = find(ForbiddenLink(), indexed_note("Hello", forbidden_links=[self.link(by_name_alone=True)]))
+        assert str(problem) == (
+            "notes/Hello.md:3: error: 'See [[Plan|the plan]].' names 'private/Plan.md', which is held back and may not be linked; "
+            "remove it [forbidden-link]"
+        )
+
+    def test_a_name_alone_means_the_published_note_of_that_name(self):
+        hello = indexed_note("Hello", forbidden_links=[self.link(by_name_alone=True)])
+        assert find(ForbiddenLink(), hello, indexed_note("Plan")) == []
+
+    def test_a_name_with_the_held_back_notes_folder_is_reported_beside_a_published_note_of_that_name(self):
+        hello = indexed_note("Hello", forbidden_links=[self.link(by_name_alone=False)])
+        assert len(find(ForbiddenLink(), hello, indexed_note("Plan"))) == 1
 
 
 class TestClash:
