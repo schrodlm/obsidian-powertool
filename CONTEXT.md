@@ -28,11 +28,29 @@ _Avoid_: route, source mapping
 ### Publishing
 
 **Published note**:
-A note in a mapped folder that is neither a draft nor a placeholder.
+A note in a mapped folder that no never-publish rule holds back and that is no
+placeholder.
+
+**Never-publish rule**:
+A line of the config that holds notes back from the site: every note below a
+vault folder, or every note whose front matter says a value in a field. It
+also says what a published note's link to such a note becomes: plain text, or
+an error that stops the run. Several rules can hold one note back; an error
+then wins over plain text.
+_Avoid_: exclusion, blacklist, filter, private note
+
+**Held-back note**:
+A note a never-publish rule keeps off the site, mapped or not.
+_Avoid_: secret note, hidden note, excluded note
+
+**Forbidden link**:
+A place where a published note names a held-back note whose rule makes links
+an error: a link of any kind, or the note's file name written out.
+_Avoid_: leak, private link, broken link
 
 **Draft**:
-A note marked `draft: true`. It is not published, and links to it become plain
-text.
+A note marked `draft: true`. It is held back by the one never-publish rule
+every vault has, and links to it become plain text.
 _Avoid_: unpublished note, work in progress
 
 **Placeholder**:

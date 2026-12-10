@@ -92,6 +92,7 @@ not there, or the settings are not valid.
 | `paths.obsidian_root` | the vault; relative paths start at the config file |
 | `paths.output_root` | where the site's pages go |
 | `source_mappings` | the mappings: `source` or `sources`, `destination`, and an optional `url` where their URLs start |
+| `never_publish` | rules that hold notes back from the site: `folder`, or `front_matter` with one field and its value, and `links`, `text` or `error`, for what a link to such a note becomes |
 | `images.source_dir` | the vault's image folder, inside `obsidian_root` |
 | `images.destination_dir` | where images are copied, inside `output_root` |
 | `processor.type` | `markdown` or `jekyll` |

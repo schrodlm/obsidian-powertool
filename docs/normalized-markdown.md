@@ -32,8 +32,8 @@ files, and the site decides what URL each file gets.
 - Each folder and file name is a slug: lowercase ASCII words joined by
   hyphens, with diacritics removed. A dated note, such as a blog post, is named
   the same way: its date stays in its front matter, not in its name.
-- A note marked `draft: true`, or with nothing below its front matter, doesn't
-  become a page.
+- A note marked `draft: true`, held back by a `never_publish` rule, or with
+  nothing below its front matter, doesn't become a page.
 
 ```
 vault: uni/master/courses/NSWI035 - Principy distribuovaných systémů.md

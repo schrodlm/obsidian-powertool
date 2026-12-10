@@ -13,6 +13,14 @@ source_mappings: []
   # - sources: ["uni/master/courses", "uni/bachelor/courses"]
   #   destination: "_courses"
 
+# Notes that are never published, beside those marked "draft: true"; "links" is
+# what a link to such a note becomes, "text" or "error" (docs/publishing.md).
+# never_publish:
+#   - folder: "private"
+#     links: error
+#   - front_matter: { tags: work }
+#     links: error
+
 # Image handling (relative to their respective roots)
 images:
   source_dir: "assets/images"
