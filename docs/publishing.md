@@ -78,6 +78,47 @@ source_mappings:
   follow a link to a note you haven't written yet). Links to them become plain
   text.
 
+### Holding notes back
+
+A draft will be published one day. For notes that never may be, such as notes
+about your work, add rules under `never_publish`:
+
+```yaml
+never_publish:
+  - folder: "private"              # every note below this vault folder
+    links: error
+  - front_matter: { tags: work }   # every note tagged work
+    links: error
+  - front_matter: { status: wip }  # every note whose status says wip
+    links: text
+```
+
+- **A rule names a folder, or one front matter field and its value.** A field
+  that lists several values says each of them. Write one rule per field.
+- **`tags` is read generously.** A tag written in the note's text counts,
+  `#work` as much as `tags: [work]`, and so does a nested tag, `work/printer`,
+  in any case. Even `#work` inside code or a comment counts, where Obsidian
+  shows no tag: better one note too many held back. Any other field must say
+  exactly the rule's value: `status: WIP` is not `wip`.
+- **`links` says what happens when a published note links the note.** With
+  `text` the link becomes its plain text, as for a draft. That still puts the
+  note's name on your site. With `error` the run stops and names the place, so
+  nothing is published until you remove it.
+- **With `error`, every way of naming the note counts:** `[[Plan]]`,
+  `[[private/Plan]]`, `![[Plan]]`, a Markdown or HTML link, and the file name
+  `Plan.md` or the path `private/Plan` written anywhere in a published note,
+  in code and front matter too. The error shows the line. The note is found wherever it is in the vault, mapped or not. When a
+  published note has the same name, `[[Plan]]` means that one and is fine;
+  naming the held-back note's folder is still an error.
+- **The rules add to the draft rule,** which every vault has. When several
+  rules hold one note back, `error` wins.
+- **A held-back folder must exist and can't be mapped.** A misspelt folder
+  would hold nothing back, so it stops the run. A mapping of a folder above
+  it is fine: the notes below the held-back folder are left out.
+
+A tag only protects the notes that carry it. To be sure, keep such notes in a
+folder you never map, and hold that folder back as well.
+
 ## Choosing the site format
 
 The `processor` section says which kind of site the pages are written for.
@@ -150,6 +191,7 @@ default. If your site serves it elsewhere, add `url:` to its mapping:
 | `[[Other note#Heading]]` | a link to that heading, shown as `Other note > Heading` |
 | `[[#Heading]]` | a link to a heading in the same page |
 | a link to a draft, an empty note, or a note that doesn't exist | its plain text |
+| a link to, or the file name of, a note held back with `links: error` | an error; nothing is published |
 | `![[flow.png\|Data flow\|200x100]]` | an image, with its alt text and, for Jekyll, its size |
 | `![Figure](flow.png)` | the same image, copied from the vault |
 | an image missing from the vault | its alt text, with a warning |
@@ -187,6 +229,7 @@ sensible fallback.
 | `unnamable-page` | error | the site can't name the page, such as a Jekyll post without a `date:` |
 | `missing-image` | warning | an image the note shows isn't in the vault; the page shows its alt text |
 | `missing-heading` | warning | a link names a heading its note doesn't have; it points at the page |
+| `forbidden-link` | error | a note names a note that a `never_publish` rule with `links: error` holds back |
 | `dataview-query` | warning | a Dataview query was left out, since only Obsidian can run it |
 
 `obsidian-powertool check` runs every check and writes nothing. That makes it
