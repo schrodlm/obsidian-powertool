@@ -107,7 +107,8 @@ never_publish:
 - **With `error`, every way of naming the note counts:** `[[Plan]]`,
   `[[private/Plan]]`, `![[Plan]]`, a Markdown or HTML link, and the file name
   `Plan.md` or the path `private/Plan` written anywhere in a published note,
-  in code and front matter too. The error shows the line. The note is found wherever it is in the vault, mapped or not. When a
+  in code and front matter too. The error shows the line. Behind another
+  folder, as in `docs/Plan.md`, the name is another file's and is fine. The note is found wherever it is in the vault, mapped or not. When a
   published note has the same name, `[[Plan]]` means that one and is fine;
   naming the held-back note's folder is still an error.
 - **The rules add to the draft rule,** which every vault has. When several

@@ -49,8 +49,11 @@ is refused, both when the config is read.
 
 ## Consequences
 
-- A check can be wrong in the safe direction. `[x](https://example.com/Plan.md)`
-  is an error when the vault holds back a note `Plan`, though it names no note.
+- A check can be wrong in the safe direction. `Plan.md` written in a sentence
+  about some other project is an error when the vault holds back a note
+  `Plan`. Behind a folder that is not the note's own, as in `docs/Plan.md` or
+  a web address, the name is another file's and is let through: a vault with
+  a held-back `README` would otherwise stop at every `README.md` it mentions.
 - A name alone, `[[Plan]]` or `Plan.md`, means the published note of that name
   when there is one, as it always did. Written with the held-back note's
   folder, it is an error all the same.
